@@ -51,6 +51,9 @@ func run(names []string, verify, freeze bool) error {
 			return fmt.Errorf("%s: %w", name, err)
 		}
 		printReport(report, out)
+		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+			return err
+		}
 		if err := os.WriteFile(out, data, 0o644); err != nil {
 			return err
 		}

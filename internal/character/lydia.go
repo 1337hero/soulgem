@@ -8,17 +8,20 @@ import (
 
 func loadLydia(root, _, staging string) Config {
 	gto := filepath.Join(staging, "Girl's Travel Outfit CBBE-125910-1-1-2-1727489948")
+	bijin := filepath.Join(staging, "Bijin Warmaidens SE v3.1.3-1825-3-1-3")
+	head := filepath.Join(bijin, "meshes/actors/character/FaceGenData/FaceGeom/skyrim.esm/000A2C8E.NIF")
 	hair := mathutil.Vec3{0.035, 0.025, 0.018}
 	return Config{
 		Name: "Lydia", Data: Data,
-		DataRoots: []string{filepath.Join(root, "characters/lydia"), gto},
+		DataRoots: []string{filepath.Join(root, "characters/lydia"), gto, bijin},
 		Out:       filepath.Join(root, "characters/lydia/lydia.glb"),
+		Skeleton:  filepath.Join(root, ExtractedSkeleton),
 		Meshes: []Mesh{
 			{Path: filepath.Join(gto, "Meshes/Girl's Travel Outfit/torso_1.nif")},
 			{Path: filepath.Join(gto, "Meshes/Girl's Travel Outfit/gloves_1.nif")},
 			{Path: filepath.Join(gto, "Meshes/Girl's Travel Outfit/boots_1.nif")},
 			{Path: filepath.Join(gto, "Meshes/Girl's Travel Outfit/choker.nif")},
-			{Path: "meshes/actors/character/facegendata/facegeom/skyrim.esm/000A2C8E.NIF"},
+			{Path: head},
 		},
 		BodyMatch: "character/skin/female", BodyFactors: mathutil.Vec3{0.9372 * 1.92, 0.8667 * 1.86, 0.8667 * 1.85},
 		HairTint: &hair, FaceTint: "actors/character/FaceGenData/FaceTint/Skyrim.esm/000A2C8E.dds",

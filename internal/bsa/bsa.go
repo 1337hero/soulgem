@@ -118,6 +118,12 @@ func normalize(path string) string {
 	return strings.ToLower(filepath.ToSlash(path))
 }
 
+// Has reports whether the archive holds path, without reading it.
+func (a *Archive) Has(path string) bool {
+	_, ok := a.Files[normalize(path)]
+	return ok
+}
+
 func (a *Archive) Read(path string) ([]byte, error) {
 	entry, ok := a.Files[normalize(path)]
 	if !ok {

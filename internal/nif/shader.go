@@ -16,7 +16,7 @@ func (f *File) readShader(ref int, shape *Shape) error {
 	}
 	shaderType := c.U32()
 	f.readNamed(c)
-	c.Skip(8)  // shader flags
+	flags1, flags2 := c.U32(), c.U32()
 	c.Skip(16) // UV offset and scale
 	textureRef := int(c.I32())
 	c.Skip(12) // emissive colour
@@ -30,6 +30,7 @@ func (f *File) readShader(ref int, shape *Shape) error {
 		return err
 	}
 	shape.ShaderType = shaderType
+	shape.ShaderFlags1, shape.ShaderFlags2 = flags1, flags2
 	shape.Glossiness = glossiness
 	shape.Specular = mathutil.Vec3{specular[0], specular[1], specular[2]}
 	if textureRef < 0 {

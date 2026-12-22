@@ -5,10 +5,12 @@ import (
 	"soulgem/internal/mathutil"
 )
 
-// nodeTypes are the block types that make up the scene graph. BSFadeNode and
-// BSFaceGenNiNodeSkinned are NiNode with extra fields we do not read.
+// nodeTypes are the block types that make up the scene graph. Every one is
+// NiNode with extra fields after the children list, which we do not read.
 var nodeTypes = map[string]bool{
 	"NiNode": true, "BSFadeNode": true, "BSFaceGenNiNodeSkinned": true,
+	"BSValueNode": true, "BSOrderedNode": true, "NiBillboardNode": true,
+	"BSLeafAnimNode": true, "NiSwitchNode": true, "BSMultiBoundNode": true,
 }
 
 // readNamed reads the NiObjectNET prefix shared by every named block: name,

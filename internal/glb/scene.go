@@ -1,7 +1,9 @@
 package glb
 
 import (
+	"encoding/json"
 	"fmt"
+	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -53,7 +55,8 @@ type Material struct {
 	Name string
 	// BaseColorFactor is nil unless the part is tinted rather than textured.
 	BaseColorFactor []float64
-	// PNG is the path to the embedded image, empty when the part is untextured.
+	// PNG is the path to the embedded image (a JPEG for opaque scene
+	// materials), empty when the part is untextured.
 	PNG string
 	// Texture is the resolved DDS this PNG came from, for reporting only.
 	Texture string
@@ -86,6 +89,9 @@ func Resolve(assets *Assets, cfg character.Config) (*Scene, error) {
 	}
 	parts, err := loadParts(cfg, skeletonNIF.NodeGlobals)
 	if err != nil {
+		return nil, err
+	}
+	if err := reshape(parts, cfg.ShapeOffsets); err != nil {
 		return nil, err
 	}
 	smoothNormals(parts)
@@ -220,6 +226,45 @@ func worldPositions(shape *nif.Shape) []mathutil.Vec3 {
 	return out
 }
 
+// reshape moves vertices by the offsets in path, before normals are computed.
+// Vertex order is untouched, so UVs, skinning and morph deltas still apply.
+func reshape(parts []loading, path string) error {
+	if path == "" {
+		return nil
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	var offsets map[string][]mathutil.Vec3
+	if err := json.Unmarshal(data, &offsets); err != nil {
+		return fmt.Errorf("%s: %w", path, err)
+	}
+	for i := range parts {
+		part := &parts[i]
+		moves, ok := offsets[part.Name]
+		if !ok {
+			continue
+		}
+		if len(moves) != len(part.Positions) {
+			return fmt.Errorf("%s: %d offsets for %s, which has %d vertices",
+				path, len(moves), part.Name, len(part.Positions))
+		}
+		moved := make([]mathutil.Vec3, len(moves))
+		for v, position := range part.Positions {
+			for axis := range moved[v] {
+				moved[v][axis] = position[axis] + moves[v][axis]
+			}
+		}
+		part.Positions = moved
+		delete(offsets, part.Name)
+	}
+	for name := range offsets {
+		return fmt.Errorf("%s: no shape named %s", path, name)
+	}
+	return nil
+}
+
 // smoothNormals recomputes normals across the whole body at once, welding
 // coincident vertices so seams between separate meshes disappear. Hair and eyes
 // keep their authored normals: they are meant to look separate.
@@ -307,12 +352,12 @@ func (l *loading) bindSkin(jointIndex map[string]int) {
 	}
 }
 
-var cacheTag = regexp.MustCompile(`\.[0-9a-f]{8}\.png$`)
+var cacheTag = regexp.MustCompile(`\.[0-9a-f]{8}\.(png|jpg)$`)
 
-// ImageName is the name the embedded PNG carries in the glTF, with the cache
+// ImageName is the name the embedded image carries in the glTF, with the cache
 // tag stripped back off.
 func (m Material) ImageName() string {
-	return cacheTag.ReplaceAllString(filepath.Base(m.PNG), ".png")
+	return cacheTag.ReplaceAllString(filepath.Base(m.PNG), ".$1")
 }
 
 func (l *loading) resolveMaterial(assets *Assets, cfg character.Config) error {
@@ -344,17 +389,24 @@ func (l *loading) resolveMaterial(assets *Assets, cfg character.Config) error {
 		// as untinted white behind the lips.
 		material.BaseColorFactor = []float64{0.23, 0.12, 0.10, 1}
 	}
-	if shape.AlphaFlags != nil {
-		switch {
-		case *shape.AlphaFlags&1 != 0:
-			material.AlphaMode = "BLEND"
-		case *shape.AlphaFlags&0x200 != 0:
-			material.AlphaMode = "MASK"
-			material.AlphaCutoff = float64(shape.AlphaThreshold) / 255
-		}
-	}
+	material.AlphaMode, material.AlphaCutoff = AlphaMode(shape)
 	l.Material = material
 	return nil
+}
+
+// AlphaMode maps a shape's NiAlphaProperty to glTF: blending wins over
+// testing, and the cutoff only applies to MASK.
+func AlphaMode(shape *nif.Shape) (string, float64) {
+	if shape.AlphaFlags == nil {
+		return "", 0
+	}
+	switch {
+	case *shape.AlphaFlags&1 != 0:
+		return "BLEND", 0
+	case *shape.AlphaFlags&0x200 != 0:
+		return "MASK", float64(shape.AlphaThreshold) / 255
+	}
+	return "", 0
 }
 
 // loadMorphs attaches the FaceGen visemes and expressions to the head, rotated

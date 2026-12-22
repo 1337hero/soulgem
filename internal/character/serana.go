@@ -6,20 +6,14 @@ import (
 	"soulgem/internal/mathutil"
 )
 
-func loadSerana(root, home, staging string) Config {
-	seranaholic := filepath.Join(home, "Downloads/Seranaholic SSE 1.8-13027-1-8-5-1642185840",
-		"Seranaholic SSE 1.8-FIXED/Seranaholic 1.8.4")
-	options := []string{"01 Option/Eye color/Red eye", "01 Option/CBBE", "00 Main"}
+func loadSerana(root, _, staging string) Config {
+	seranaholic := filepath.Join(staging, "Seranaholic SSE 1.8-13027-1-8-5-1642185840")
 	tpa := filepath.Join(staging, "Twilight Princess Armor Mashup-71182-5-2-1719932881")
 	armor := filepath.Join(tpa, "meshes/Twilight Princess Armor/F")
 	xpmsse := filepath.Join(staging, "XP32 Maximum Skeleton Special Extended-1988-5-06-1707663131")
-	roots := []string{filepath.Join(root, "characters/serana")}
-	for _, option := range options {
-		roots = append(roots, filepath.Join(seranaholic, option))
-	}
-	roots = append(roots, tpa)
+	roots := []string{filepath.Join(root, "characters/serana"), seranaholic, tpa}
 	hair := mathutil.Vec3{0.008, 0.008, 0.012}
-	head := filepath.Join(seranaholic, options[0],
+	head := filepath.Join(seranaholic,
 		"meshes/actors/character/FaceGenData/FaceGeom/Dawnguard.esm/00002b6c.nif")
 	return Config{
 		Name: "Serana", Data: Data, DataRoots: roots,

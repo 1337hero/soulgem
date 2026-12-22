@@ -76,6 +76,7 @@ type Attributes struct {
 	TexCoord0 *int `json:"TEXCOORD_0,omitempty"`
 	Joints0   *int `json:"JOINTS_0,omitempty"`
 	Weights0  *int `json:"WEIGHTS_0,omitempty"`
+	Color0    *int `json:"COLOR_0,omitempty"`
 }
 
 type MorphTarget struct {
@@ -108,6 +109,7 @@ type Accessor struct {
 	Type          string  `json:"type"`
 	Min           []Float `json:"min,omitempty"`
 	Max           []Float `json:"max,omitempty"`
+	Normalized    bool    `json:"normalized,omitempty"`
 }
 
 type BufferView struct {
@@ -142,6 +144,7 @@ type Buffer struct {
 // glTF component and target constants, spelled out so the accessor helpers read
 // as something other than magic numbers.
 const (
+	componentUnsignedByte  = 5121
 	componentUnsignedShort = 5123
 	componentFloat         = 5126
 

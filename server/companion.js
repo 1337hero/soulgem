@@ -81,6 +81,8 @@ export async function createCompanion({
       meter: on ? soul.store.meter : null,
       tier: on ? tierOf(soul.store.meter, soul.store.tiers)[1] : null,
       lighting: soul.cfg.lighting ?? null,
+      scene: soul.cfg.scene ?? null,
+      spawn: soul.cfg.spawn ?? null,
     })
   }
 

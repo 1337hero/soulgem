@@ -33,12 +33,14 @@ type Shape struct {
 	AlphaFlags     *uint16
 	AlphaThreshold uint8
 	ShaderType     any
-	Transform      *mathutil.Mat4
-	Skinned        bool
-	Specular       mathutil.Vec3
-	Glossiness     float64
-	SkinWeights    [][]BoneWeight
-	BoneMatrices   map[string]mathutil.Mat4
+	// ShaderFlags1 and ShaderFlags2 are BSLightingShaderProperty's flag words.
+	ShaderFlags1, ShaderFlags2 uint32
+	Transform                  *mathutil.Mat4
+	Skinned                    bool
+	Specular                   mathutil.Vec3
+	Glossiness                 float64
+	SkinWeights                [][]BoneWeight
+	BoneMatrices               map[string]mathutil.Mat4
 }
 
 func newShape() *Shape {

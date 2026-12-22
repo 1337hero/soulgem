@@ -96,6 +96,20 @@ func (w *Writer) AddJoints(values [][4]uint16) int {
 	})
 }
 
+// AddColors writes vertex colours as normalised unsigned bytes, a quarter the
+// size of floats and all the precision an 8-bit source colour has.
+func (w *Writer) AddColors(values [][4]float64) int {
+	data := make([]byte, 0, 4*len(values))
+	for _, value := range values {
+		for _, channel := range value {
+			data = append(data, uint8(math.Round(min(max(channel, 0), 1)*255)))
+		}
+	}
+	return w.accessor(data, targetArrayBuffer, Accessor{
+		ComponentType: componentUnsignedByte, Count: len(values), Type: "VEC4", Normalized: true,
+	})
+}
+
 func (w *Writer) AddTriangles(values [][3]uint16) int {
 	data := packU16s(len(values), func(i int) []uint16 { return values[i][:] })
 	return w.accessor(data, targetElementArrayBuffer, Accessor{
@@ -107,14 +121,18 @@ func vec3Bytes(values []mathutil.Vec3) []byte {
 	return packFloats(len(values), func(i int) []float64 { return values[i][:] })
 }
 
-// AddImage embeds a PNG and returns its texture index, reusing the texture when
-// the same image is embedded twice.
-func (w *Writer) AddImage(name string, png []byte, key string) int {
+// AddImage embeds a PNG or JPEG and returns its texture index, reusing the
+// texture when the same image is embedded twice.
+func (w *Writer) AddImage(name string, image []byte, key string) int {
 	if index, ok := w.pngIndex[key]; ok {
 		return index
 	}
+	mime := "image/png"
+	if len(image) > 1 && image[0] == 0xFF && image[1] == 0xD8 {
+		mime = "image/jpeg"
+	}
 	source := appendTo(&w.Document.Images, Image{
-		BufferView: w.AddView(png, 0), MimeType: "image/png", Name: name,
+		BufferView: w.AddView(image, 0), MimeType: mime, Name: name,
 	})
 	index := appendTo(&w.Document.Textures, Texture{Sampler: 0, Source: source})
 	w.pngIndex[key] = index

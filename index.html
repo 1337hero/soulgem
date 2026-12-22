@@ -37,6 +37,13 @@
     padding: 6px 14px; font-size: 12px; cursor: pointer; user-select: none;
   }
   #dance:hover { background: rgba(120,40,50,0.55); }
+  #vr {
+    position: absolute; bottom: 14px; right: 200px;
+    background: rgba(255,255,255,0.07); color: #cfd2dc;
+    border: 1px solid #3a3e4d; border-radius: 8px;
+    padding: 6px 14px; font-size: 12px; cursor: pointer;
+  }
+  #vr:hover { background: rgba(255,255,255,0.14); }
   #dance.busy { opacity: 0.55; pointer-events: none; }
   /* talk button and text input share the same slot — they swap, so the bottom
      row never shifts. #modeBtn toggles between them. */
@@ -103,17 +110,29 @@
     background: rgba(120,40,50,0.35); color: #e8e4d8; border-color: #7a4a52;
     pointer-events: none;
   }
+  /* a soul with a `lighting.backdrop`: controls go solid so they read on any color */
+  body.studio {
+    background: radial-gradient(ellipse at 50% 55%, color-mix(in srgb, var(--backdrop), white 45%) 0%, var(--backdrop) 80%);
+  }
+  .studio :is(#spin, #vr, #modeBtn, #souls button) { background: rgba(34,36,46,0.82); color: #cfd2dc; }
+  .studio :is(#dance, #talk:not(.rec), #souls button.active) { background: rgba(92,34,42,0.9); }
+  .studio #textin { background: rgba(34,36,46,0.88); }
+  .studio #textin::placeholder { color: #a3a7b5; }
+  .studio :is(#hint, #meter, #loading) { color: #55504b; }
+  .studio #caption { background: rgba(34,36,46,0.78); padding: 6px 14px; border-radius: 10px; }
+  .studio #caption:empty { display: none; }
 </style>
 </head>
 <body>
   <div id="frame">
     <canvas id="view"></canvas>
     <div id="loading">summoning&hellip;</div>
-    <div id="hint">drag to orbit &middot; scroll to zoom &middot; hold <b>T</b> to talk &middot; <b>I</b> to type &middot; <b>R</b> to record</div>
+    <div id="hint">drag to orbit &middot; right-drag to move &middot; scroll to zoom &middot; hold <b>T</b> to talk &middot; <b>I</b> to type &middot; <b>R</b> to record</div>
     <div id="caption"></div>
     <div id="meter"></div>
     <div id="souls"></div>
     <button id="dance">dance for me</button>
+    <button id="vr" class="hidden">enter VR</button>
     <button id="spin">rotate</button>
     <div id="composer">
       <button id="modeBtn" title="switch between voice and text (I / Esc)">&#9000;</button>

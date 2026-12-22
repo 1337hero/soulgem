@@ -14,9 +14,9 @@ const Data = "/home/mikekey/.local/share/Steam/steamapps/common/Skyrim Special E
 
 var (
 	TextureBSAs = []string{
-		"SkyrimSE - Textures0.bsa", "SkyrimSE - Textures1.bsa", "SkyrimSE - Textures2.bsa",
-		"SkyrimSE - Textures3.bsa", "SkyrimSE - Textures4.bsa", "SkyrimSE - Textures5.bsa",
-		"SkyrimSE - Textures6.bsa", "SkyrimSE - Textures7.bsa", "SkyrimSE - Textures8.bsa",
+		"Skyrim - Textures0.bsa", "Skyrim - Textures1.bsa", "Skyrim - Textures2.bsa",
+		"Skyrim - Textures3.bsa", "Skyrim - Textures4.bsa", "Skyrim - Textures5.bsa",
+		"Skyrim - Textures6.bsa", "Skyrim - Textures7.bsa", "Skyrim - Textures8.bsa",
 	}
 	MorphNames = []string{
 		"Aah", "BigAah", "BMP", "ChJSh", "DST", "Eee", "Eh", "FV", "I", "K", "N",
@@ -28,8 +28,12 @@ var (
 )
 
 const (
-	HeadTriBSA = "SkyrimSE - Meshes0.bsa"
+	HeadTriBSA = "Skyrim - Meshes0.bsa"
 	HeadTri    = "meshes/actors/character/character assets/femalehead.tri"
+	// ExtractedSkeleton is the vanilla female skeleton, extracted from the
+	// game BSA with cmd/bsa: the loose copy under Data only existed while a
+	// mod deployment put it there.
+	ExtractedSkeleton = "extracted/skeleton_female.nif"
 )
 
 type MeshOptions struct {
@@ -55,10 +59,13 @@ type Config struct {
 	HairTint    *mathutil.Vec3
 	FaceTint    string
 	HeadShape   string
-	HeadTriBSA  string
-	HeadTri     string
-	MorphNames  []string
-	Remap       map[string]string
+	// ShapeOffsets is a JSON file of per-vertex position offsets keyed by NIF
+	// shape name, in game units. Empty leaves the authored geometry alone.
+	ShapeOffsets string
+	HeadTriBSA   string
+	HeadTri      string
+	MorphNames   []string
+	Remap        map[string]string
 }
 
 type loader func(root, home, staging string) Config
@@ -66,11 +73,15 @@ type loader func(root, home, staging string) Config
 var loaders = map[string]loader{
 	"aster":       loadAster,
 	"lydia":       loadLydia,
+	"lydia_nude":  loadLydiaNude,
 	"serana":      loadSerana,
 	"serana_nude": loadSeranaNude,
+	"vera":        loadVera,
 }
 
-func Names() []string { return []string{"aster", "lydia", "serana", "serana_nude"} }
+func Names() []string {
+	return []string{"aster", "lydia", "lydia_nude", "serana", "serana_nude", "vera"}
+}
 
 func Load(name, root string) (Config, error) {
 	home, err := os.UserHomeDir()
@@ -81,6 +92,6 @@ func Load(name, root string) (Config, error) {
 	if !ok {
 		return Config{}, fmt.Errorf("unknown character %q", name)
 	}
-	staging := filepath.Join(home, ".config/steamtinkerlaunch/vortex/staging/skyrimse/mods")
+	staging := filepath.Join(home, ".config/Vortex/skyrimse/mods")
 	return load(root, home, staging), nil
 }

@@ -98,12 +98,16 @@ export type Lighting = {
   key?: { color?: string; intensity?: number }
   fill?: { color?: string; intensity?: number }
   rim?: { color?: string; intensity?: number }
+  shadows?: boolean  // the key light casts soft shadows; off by default
+  backdrop?: string  // CSS color behind her in the void; omit = the dark page
 }
 
 export type ServerMsg =
   // sent once on connect so a fresh page shows current state before she speaks
   | { type: 'state'; meter: number | null; tier: string | null
-      lighting: Lighting | null }
+      lighting: Lighting | null
+      // per-soul room: a scenes/<name>/ build, or null for the void
+      scene: string | null; spawn: Spawn | null }
   | { type: 'transcript'; text: string }
   | { type: 'speak'; seq: number; sentence: string; emotion?: string
       mood: Record<string, number>; gesture: string; meter: number | null; tier: string | null
@@ -142,6 +146,10 @@ export function record(value: unknown): Record<string, unknown> {
 }
 export function string(value: unknown): string {
   if (typeof value !== 'string') throw new Error('expected a string')
+  return value
+}
+function boolean(value: unknown): boolean {
+  if (typeof value !== 'boolean') throw new Error('expected boolean')
   return value
 }
 function number(value: unknown): number {
@@ -192,10 +200,20 @@ function visemes(value: unknown): Viseme[] {
     return { s: number(cue.s), e: number(cue.e), v: nullable(cue.v, string) }
   })
 }
+// per-soul spawn override, client frame metres: where she stands in the room (y from the navmesh)
+export type Spawn = { x: number; z: number; yaw?: number }
+function spawn(value: unknown): Spawn {
+  const row = record(value)
+  const result: Spawn = { x: number(row.x), z: number(row.z) }
+  if (row.yaw !== undefined) result.yaw = number(row.yaw)
+  return result
+}
 function lighting(value: unknown): Lighting {
   const row = record(value)
   const result: Lighting = {}
   if (row.exposure !== undefined) result.exposure = number(row.exposure)
+  if (row.shadows !== undefined) result.shadows = boolean(row.shadows)
+  if (row.backdrop !== undefined) result.backdrop = string(row.backdrop)
   for (const key of ['ambient', 'key', 'fill', 'rim'] as const) {
     if (row[key] === undefined) continue
     const light = record(row[key])
@@ -209,7 +227,8 @@ export function parseServerMsg(value: unknown): ServerMsg {
   const row = record(value)
   switch (row.type) {
     case 'state': return { type: row.type, meter: nullable(row.meter, number),
-      tier: nullable(row.tier, string), lighting: nullable(row.lighting, lighting) }
+      tier: nullable(row.tier, string), lighting: nullable(row.lighting, lighting),
+      scene: nullable(row.scene, string), spawn: nullable(row.spawn, spawn) }
     case 'transcript': return { type: row.type, text: string(row.text) }
     case 'soul': return { type: row.type, name: string(row.name), glb: string(row.glb) }
     case 'speak': return { type: row.type, seq: number(row.seq), sentence: string(row.sentence),

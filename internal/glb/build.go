@@ -15,11 +15,12 @@ import (
 
 	"soulgem/internal/character"
 	"soulgem/internal/gltf"
+	"soulgem/internal/mathutil"
 )
 
-// gameToGLTF converts the game's units and axes: centimetre-ish units down to
+// GameToGLTF converts the game's units and axes: centimetre-ish units down to
 // metres, Z-up left-handed to Y-up right-handed.
-const gameToGLTF = 0.01428
+const GameToGLTF = 0.01428
 
 // Report describes what a build produced, for the command to print.
 type Report struct {
@@ -72,7 +73,7 @@ func write(scene *Scene) ([]byte, Report, error) {
 	rootNode := writer.AddNode(gltf.Node{
 		Name:     scene.Name,
 		Children: scene.Roots,
-		Matrix:   axisMatrix(gameToGLTF),
+		Matrix:   AxisMatrix(GameToGLTF),
 	})
 
 	inverseBind := make([][16]float64, len(scene.Joints))
@@ -114,7 +115,7 @@ func writePart(writer *gltf.Writer, part Part) (int, PartReport, error) {
 	}
 	indices := writer.AddTriangles(part.Triangles)
 
-	material, err := writeMaterial(writer, part.Material)
+	material, err := WriteMaterial(writer, part.Material)
 	if err != nil {
 		return 0, PartReport{}, err
 	}
@@ -149,7 +150,7 @@ func writePart(writer *gltf.Writer, part Part) (int, PartReport, error) {
 	}, nil
 }
 
-func writeMaterial(writer *gltf.Writer, material Material) (gltf.Material, error) {
+func WriteMaterial(writer *gltf.Writer, material Material) (gltf.Material, error) {
 	out := gltf.Material{
 		Name:        material.Name,
 		PBR:         gltf.PBR{MetallicFactor: 0, RoughnessFactor: 0.55},
@@ -171,9 +172,9 @@ func writeMaterial(writer *gltf.Writer, material Material) (gltf.Material, error
 	return out, nil
 }
 
-// axisMatrix is the root node's transform. Python built it from a mix of int
+// AxisMatrix is the root node's transform. Python built it from a mix of int
 // and float literals and the output is hashed, so the spelling is preserved.
-func axisMatrix(scale float64) []gltf.Number {
+func AxisMatrix(scale float64) []gltf.Number {
 	zero, one := gltf.Int(0), gltf.Int(1)
 	return []gltf.Number{
 		gltf.Decimal(-scale), zero, zero, zero,
@@ -181,6 +182,12 @@ func axisMatrix(scale float64) []gltf.Number {
 		zero, gltf.Decimal(scale), zero, zero,
 		zero, zero, zero, one,
 	}
+}
+
+// ToGLTF applies AxisMatrix(GameToGLTF) to one game-space point, for data that
+// ships outside the GLB and so cannot sit under the root node.
+func ToGLTF(v mathutil.Vec3) mathutil.Vec3 {
+	return mathutil.Vec3{-v[0] * GameToGLTF, v[2] * GameToGLTF, v[1] * GameToGLTF}
 }
 
 func textureName(path string) string {
