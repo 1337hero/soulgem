@@ -1,5 +1,6 @@
 # --- game-derived assets: extracted/converted Bethesda content, never publish ---
 characters/*/textures/
+characters/*/source/
 characters/*/*.glb
 body.glb
 lydia.html
