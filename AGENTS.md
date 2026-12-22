@@ -38,6 +38,11 @@ happening to sit where a third-party mod put it. The DDS themselves are
 game-derived and untracked — repopulate them by copying out of Vortex staging
 (see "Swapping outfits") and confirm with `--verify`.
 
+Vera's textures are baked, not copied: `uv run characters/vera/bake.py` rebuilds
+her face, hands, hair, eyes and brows from the Bijin mod, Lydia's hand skin and
+`characters/vera/textures/source/qwen_full.png` (untracked, keep a backup). Her
+body tone is `BodyFactors` in `internal/character/vera.go`.
+
 Note `characters/lydia/textures/…/skin/` is a byte-identical copy of Aster's:
 they wear the same Bijin skin. That is deliberate duplication — it keeps the
 characters independent, and git stores the identical blobs once anyway.
