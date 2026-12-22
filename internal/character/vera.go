@@ -11,6 +11,7 @@ func loadVera(root, home, staging string) Config {
 	hair := mathutil.Vec3{0.040, 0.034, 0.032}
 	cfg.Name = "Vera"
 	cfg.HairTint = &hair
+	cfg.BodyFactors = mathutil.Vec3{1.889, 1.644, 1.547}
 	cfg.DataRoots[0] = filepath.Join(root, "characters/vera")
 	cfg.Out = filepath.Join(root, "characters/vera/vera.glb")
 	cfg.SubdivideHead = true
