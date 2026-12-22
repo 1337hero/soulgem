@@ -8,6 +8,8 @@ anims/*
 !anims/.gitkeep
 music/
 tts_samples/
+# built from game data, rebuild with build-scene
+scenes/
 
 # --- souls are personal (persona, voice, memory) — only Aster, the example, ships ---
 souls/*
@@ -32,3 +34,4 @@ __pycache__/
 # --- debris ---
 gpucore.*
 nohup.out
+extracted/

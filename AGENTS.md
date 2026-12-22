@@ -165,9 +165,29 @@ config.json: `model` (llama-swap name), `chat_template_kwargs`, `voice_ref`
 (TTS clone wav; omit = server default), `glb` (body, served as /body.glb),
 `meter` (bool), `tiers` (optional [[min, name, prose], ...] — per-soul
 relationship-tier voice; omit for the neutral default), `lighting` (optional per-soul light rig override: `exposure`
-+ `ambient`/`key`/`fill`/`rim` each `{color, intensity}` — rides the state
-msg, omitted fields keep the stock rig, so Lydia stays stock). Only
++ `ambient`/`key`/`fill`/`rim` each `{color, intensity}`, plus `shadows: true`
+for soft self-shadowing from the key (off by default) and `backdrop` (CSS color
+behind her in the void) — rides the state
+msg, omitted fields keep the stock rig, so Lydia stays stock), `scene`
+(optional room: a name under `scenes/`, loads `scenes/<name>/<name>.glb` +
+`<name>.json`; also rides the state msg; omit = the void), `spawn`
+(optional `{x, z, yaw?}` in room metres: where she stands; omit = the cell's
+COC marker; `viewer.floorAt(x, z, y)` in the console checks a spot). Only
 example/ is committed; souls are personal.
+
+**Rooms** (`scene` in config, `viewer.applyRoom(name | null)` from the
+console): the sidecar's point lights carry the look (no shadows) while the
+studio rig drops to room mode; she spawns at the sidecar `spawn` (else the
+biggest navmesh triangle on the lowest floor, facing its most open
+direction), wanders to `randomPoint`s that pass `walkable` (straight lines
+only, no pathfinding — `client/navmesh.ts`), and stays snapped to `floorAt`.
+The camera starts `cameraDistance` out along her facing; walls and furniture
+can still occlude it. `viewer.room` tunables (re-apply lights with
+`viewer.applyLighting()`): `lightScale` 6 (point intensity = fade ×
+this), `rigScale` 0.25 (key/fill/rim), `ambientScale` 1.6, `env` 0.15
+(environment intensity), `wanderRadius` 3 m, `maxDistance` 3.5 (orbit
+zoom; read at room load), `cameraDistance` 2.6 m. `viewer.floorAt(x, z, y)`
+probes the active navmesh.
 
 **Memory (cortex-lite):** `memory/cortex.db` (SQLite+FTS notes + MiniLM
 vectors + cached bulletin) + `memory/state.json` (meter). Legacy
@@ -185,6 +205,20 @@ via GroundedSkybox (floor is real geometry; she stands on it). 4K max
 (bigger chokes headless swiftshader). CC0 source: Poly Haven tonemapped
 JPGs. `viewer.setScene(null)` → void. Stage-1 plumbing (config scenes list,
 `scene` schema field, crossfade, persistence) is speced in plan §7c.
+
+## VR (WebXR, `client/vr.ts`)
+
+"enter VR" only shows when the browser reports immersive-vr. On ArchBox (Valve
+Index + SteamVR, already running) that needs a separate Chrome instance:
+
+```sh
+XR_RUNTIME_JSON=~/.local/share/Steam/steamapps/common/SteamVR/steamxr_linux64.json \
+  google-chrome-stable --user-data-dir=$HOME/.cache/chrome-vr --enable-features=OpenXR http://localhost:8471/
+```
+
+Trigger = push-to-talk. The camera sits in a rig that is identity on desktop,
+so read the viewer's position with `vr.viewerPosition()`, never
+`camera.position`. Rooms keep only the `viewer.room.vrLights` nearest lights.
 
 ## Verification patterns
 
