@@ -166,8 +166,8 @@ func (a *Assets) ToPNG(cfg character.Config, ddsPath string, maxSize int) (strin
 	}
 	key += strconv.Itoa(maxSize)
 	out := a.cachePath(ddsPath, key, ".png")
-	if _, err := os.Stat(out); !os.IsNotExist(err) {
-		return out, err
+	if upToDate(out, ddsPath) {
+		return out, nil
 	}
 	args := []string{ddsPath, "-resize", fmt.Sprintf("%dx%d>", maxSize, maxSize)}
 	if baked {
@@ -188,8 +188,8 @@ func (a *Assets) ToPNG(cfg character.Config, ddsPath string, maxSize int) (strin
 // opaque materials where PNG's lossless alpha buys nothing.
 func (a *Assets) ToJPEG(ddsPath string, maxSize int) (string, error) {
 	out := a.cachePath(ddsPath, ddsPath+strconv.Itoa(maxSize), ".jpg")
-	if _, err := os.Stat(out); !os.IsNotExist(err) {
-		return out, err
+	if upToDate(out, ddsPath) {
+		return out, nil
 	}
 	err := magick("texture", ddsPath, "-resize", fmt.Sprintf("%dx%d>", maxSize, maxSize),
 		"-alpha", "off", "-quality", "85", "-strip", "JPG:"+out)
@@ -205,8 +205,8 @@ func (a *Assets) ToJPEG(ddsPath string, maxSize int) (string, error) {
 func (a *Assets) ToMaskPNG(ddsPath string, maxSize int, cutoff float64) (string, error) {
 	threshold := fmt.Sprintf("%.1f%%", cutoff*100)
 	out := a.cachePath(ddsPath, ddsPath+strconv.Itoa(maxSize)+"mask"+threshold, ".png")
-	if _, err := os.Stat(out); !os.IsNotExist(err) {
-		return out, err
+	if upToDate(out, ddsPath) {
+		return out, nil
 	}
 	err := magick("texture", ddsPath, "-resize", fmt.Sprintf("%dx%d>", maxSize, maxSize),
 		"-channel", "A", "-threshold", threshold, "+channel", "-strip", "PNG8:"+out)
@@ -224,14 +224,30 @@ func (a *Assets) cachePath(ddsPath, key, ext string) string {
 	return filepath.Join(a.Cache, stem+"."+tag+ext)
 }
 
+// upToDate reports whether a converted image exists and is no older than the
+// textures it came from, so re-baking a DDS in place reaches the next build.
+func upToDate(out string, sources ...string) bool {
+	converted, err := os.Stat(out)
+	if err != nil {
+		return false
+	}
+	for _, source := range sources {
+		info, err := os.Stat(source)
+		if err != nil || info.ModTime().After(converted.ModTime()) {
+			return false
+		}
+	}
+	return true
+}
+
 func (a *Assets) faceToPNG(cfg character.Config, ddsPath string) (string, error) {
 	faceTint, err := a.FindTexture(cfg, cfg.FaceTint)
 	if err != nil {
 		return "", err
 	}
 	out := a.cachePath(cfg.HeadShape, ddsPath+faceTint, ".png")
-	if _, err := os.Stat(out); !os.IsNotExist(err) {
-		return out, err
+	if upToDate(out, ddsPath, faceTint) {
+		return out, nil
 	}
 	err = magick("face", ddsPath, "-resize", "2048x2048",
 		"(", faceTint, "-alpha", "off", "-resize", "2048x2048", ")",
