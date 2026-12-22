@@ -99,6 +99,7 @@ export type Lighting = {
   fill?: { color?: string; intensity?: number }
   rim?: { color?: string; intensity?: number }
   shadows?: boolean  // the key light casts soft shadows; off by default
+  fineHair?: boolean  // soft blended strand tips; off by default
   backdrop?: string  // CSS color behind her in the void; omit = the dark page
 }
 
@@ -213,6 +214,7 @@ function lighting(value: unknown): Lighting {
   const result: Lighting = {}
   if (row.exposure !== undefined) result.exposure = number(row.exposure)
   if (row.shadows !== undefined) result.shadows = boolean(row.shadows)
+  if (row.fineHair !== undefined) result.fineHair = boolean(row.fineHair)
   if (row.backdrop !== undefined) result.backdrop = string(row.backdrop)
   for (const key of ['ambient', 'key', 'fill', 'rim'] as const) {
     if (row[key] === undefined) continue

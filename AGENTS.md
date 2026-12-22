@@ -166,8 +166,8 @@ config.json: `model` (llama-swap name), `chat_template_kwargs`, `voice_ref`
 `meter` (bool), `tiers` (optional [[min, name, prose], ...] — per-soul
 relationship-tier voice; omit for the neutral default), `lighting` (optional per-soul light rig override: `exposure`
 + `ambient`/`key`/`fill`/`rim` each `{color, intensity}`, plus `shadows: true`
-for soft self-shadowing from the key (off by default) and `backdrop` (CSS color
-behind her in the void) — rides the state
+for soft self-shadowing from the key (off by default), `fineHair: true`
+(soft blended strand tips), and `backdrop` (CSS color behind her in the void) — rides the state
 msg, omitted fields keep the stock rig, so Lydia stays stock), `scene`
 (optional room: a name under `scenes/`, loads `scenes/<name>/<name>.glb` +
 `<name>.json`; also rides the state msg; omit = the void), `spawn`

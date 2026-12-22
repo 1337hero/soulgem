@@ -84,6 +84,13 @@ const STOCK_RIG = { exposure: 1.25, env: 0.4, lights: [[ambient, 0x606070, 0.35]
                                                        [fill, 0xbfd4ff, 0.35], [rim, 0xdfe8ff, 1.1]] }
 /** @type {import('./server/protocol.ts').Lighting | null} */
 let lightingCfg = null
+/** @param {import('./server/protocol.ts').Lighting} cfg */
+function applyStudio({ shadows = false, fineHair = false, backdrop }) {
+  key.castShadow = shadows
+  styleHair(fineHair)
+  document.body.classList.toggle('studio', backdrop != null)
+  document.body.style.setProperty('--backdrop', backdrop ?? '')
+}
 // In a room the cell's point lights carry the look: the studio rig drops to a
 // faint key/fill/rim and ambient rises a little. `viewer.applyLighting()` with
 // no argument re-applies the current soul's rig (after tuning viewer.room).
@@ -92,9 +99,7 @@ function applyLighting(cfg = lightingCfg) {
   lightingCfg = cfg
   renderer.toneMappingExposure = STOCK_RIG.exposure
   scene.environmentIntensity = roomObj ? room.env : STOCK_RIG.env
-  key.castShadow = cfg?.shadows ?? false
-  document.body.classList.toggle('studio', cfg?.backdrop != null)
-  document.body.style.setProperty('--backdrop', cfg?.backdrop ?? '')
+  applyStudio(cfg ?? {})
   for (const [light, color, intensity] of STOCK_RIG.lights) {
     light.color.set(color)
     light.intensity = intensity
@@ -284,10 +289,38 @@ function placeAtSpawn() {
   } else camera.position.set(0.9, 1.55, 2.6)
 }
 
+/** @type {{solid: THREE.MeshStandardMaterial, fringe: THREE.Mesh}[]} */
+const hair = []
+// Fine hair draws twice: solid strands write depth, then the strand tips the
+// alpha test cut away blend over them, so edges soften without sort-shredding.
+/** @param {THREE.Mesh} mesh
+ * @param {THREE.MeshStandardMaterial} solid */
+function addFringe(mesh, solid) {
+  const soft = solid.clone()
+  soft.transparent = true
+  soft.depthWrite = false
+  soft.forceSinglePass = true
+  soft.alphaTest = 0.02
+  const fringe = mesh.clone(false)
+  fringe.material = soft
+  fringe.castShadow = false
+  mesh.parent?.add(fringe)
+  hair.push({ solid, fringe })
+}
+/** @param {boolean} fine */
+function styleHair(fine) {
+  for (const { solid, fringe } of hair) {
+    fringe.visible = fine
+    solid.alphaTest = fine ? 0.6 : 0.42
+  }
+}
+
 /** @type {THREE.Group | null} */
 let model = null
 /** @type {THREE.Mesh | null} */
-let head = null          // skinned mesh with morph targets
+let head = null          // the face: the largest mesh with morph targets
+/** @type {THREE.Mesh[]} */
+let expressive = []      // every mesh with morph targets, the head and anything riding on it
 /** @type {THREE.Bone | null} */
 let headBone = null
 /** @type {THREE.Bone | null} */
@@ -304,9 +337,13 @@ function loadBody(url) {
     scene.remove(model)
     disposeTree(model)
     head = headBone = spineBone = null
+    expressive = []
     for (const k in boneByKey) delete boneByKey[k]
   }
   model = gltf.scene
+  hair.length = 0
+  /** @type {[THREE.Mesh, THREE.MeshStandardMaterial][]} */
+  const strands = []
   model.traverse(o => {
     if (!(o instanceof THREE.Mesh)) return
     o.receiveShadow = true
@@ -321,6 +358,7 @@ function loadBody(url) {
       m.alphaTest = 0.42
       m.roughness = 0.9
       m.envMapIntensity = 0.05
+      strands.push([o, m])
       m.emissive.copy(m.color).multiplyScalar(0.08)  // lift unlit backface strands
     } else if (name.includes('eyes')) {
       m.roughness = 0.1
@@ -331,15 +369,18 @@ function loadBody(url) {
     o.castShadow = !m.transparent  // brows and eyes lie on the skin they would shadow
     }
   })
+  for (const [mesh, material] of strands) addFringe(mesh, material)
+  styleHair(lightingCfg?.fineHair ?? false)
   scene.add(model)
   stopWander()   // a new body starts at home, facing the viewer
   if (spawn) placeAtSpawn()
   model.traverse(o => {
-    if (o instanceof THREE.Mesh && o.morphTargetDictionary && Object.keys(o.morphTargetDictionary).length) head = o
+    if (o instanceof THREE.Mesh && o.morphTargetDictionary && Object.keys(o.morphTargetDictionary).length) expressive.push(o)
     if (o instanceof THREE.Bone && o.name === 'NPC_Head_Head') headBone = o
     if (o instanceof THREE.Bone && o.name === 'NPC_Spine2_Spn2') spineBone = o
     if (o instanceof THREE.Bone) boneByKey[boneKey(o.name)] = o
   })
+  head = expressive.reduce((a, b) => b.geometry.attributes.position.count > (a?.geometry.attributes.position.count ?? 0) ? b : a, head)
   bound = new WeakMap()  // new skeleton: rebind every clip on next sample
   // drift guard: a morph name the GLB lacks silently no-ops forever
   const missing = [...VISEME_KEYS, ...MOOD_KEYS].filter(k => head?.morphTargetDictionary?.[k] === undefined)
@@ -358,8 +399,10 @@ loadBody('body.glb')
 /** @param {string} name
  * @param {number} v */
 function setMorph(name, v) {
-  const i = head?.morphTargetDictionary?.[name]
-  if (head?.morphTargetInfluences && i !== undefined) head.morphTargetInfluences[i] = v
+  for (const mesh of expressive) {
+    const i = mesh.morphTargetDictionary?.[name]
+    if (mesh.morphTargetInfluences && i !== undefined) mesh.morphTargetInfluences[i] = v
+  }
 }
 
 // ---- idle animation playback (decoded HKX clips) ----

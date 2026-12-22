@@ -62,10 +62,16 @@ type Config struct {
 	// ShapeOffsets is a JSON file of per-vertex position offsets keyed by NIF
 	// shape name, in game units. Empty leaves the authored geometry alone.
 	ShapeOffsets string
-	HeadTriBSA   string
-	HeadTri      string
-	MorphNames   []string
-	Remap        map[string]string
+	// MorphFollowers are shapes lying on the head, such as brows, that should
+	// move with its expressions. They have no morph data of their own.
+	MorphFollowers []string
+	// SubdivideHead splits each HeadShape and follower triangle into four before
+	// ShapeOffsets apply, giving the offsets more vertices to work with.
+	SubdivideHead bool
+	HeadTriBSA    string
+	HeadTri       string
+	MorphNames    []string
+	Remap         map[string]string
 }
 
 type loader func(root, home, staging string) Config

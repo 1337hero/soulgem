@@ -6,7 +6,7 @@ test('speech messages round-trip with tier, meterless state and late visemes', (
     { type: 'speak', seq: 0, sentence: 'Hello there.', emotion: 'warm', mood: {}, gesture: 'none',
       meter: null, tier: null, visemes: null, audio: '' },
     { type: 'visemes', seq: 0, visemes: [{ s: 0, e: 1, v: 'BigAah' }] },
-    { type: 'state', meter: 30, tier: 'neutral', lighting: { shadows: true, backdrop: '#d9cdc3', key: { color: '#fff', intensity: 2 } },
+    { type: 'state', meter: 30, tier: 'neutral', lighting: { shadows: true, fineHair: true, backdrop: '#d9cdc3', key: { color: '#fff', intensity: 2 } },
       scene: 'WhiterunBreezehome', spawn: { x: 6.75, z: -1.25 } },
     { type: 'state', meter: null, tier: null, lighting: null, scene: null, spawn: null },
   ]

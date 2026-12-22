@@ -91,6 +91,12 @@ func Resolve(assets *Assets, cfg character.Config) (*Scene, error) {
 	if err != nil {
 		return nil, err
 	}
+	for i := range parts {
+		onHead := parts[i].Name == cfg.HeadShape || slices.Contains(cfg.MorphFollowers, parts[i].Name)
+		if cfg.SubdivideHead && onHead {
+			parts[i].subdivide()
+		}
+	}
 	if err := reshape(parts, cfg.ShapeOffsets); err != nil {
 		return nil, err
 	}
@@ -101,6 +107,7 @@ func Resolve(assets *Assets, cfg character.Config) (*Scene, error) {
 		}
 		scene.Parts = append(scene.Parts, parts[i].Part)
 	}
+	followMorphs(scene.Parts, cfg.HeadShape, cfg.MorphFollowers)
 	return scene, nil
 }
 
@@ -167,6 +174,8 @@ type loading struct {
 	Part
 	shape   *nif.Shape
 	options character.MeshOptions
+	// midpoints lists the edge each subdivided vertex came from, in order.
+	midpoints [][2]uint16
 }
 
 // geometryKey identifies duplicate geometry. Outfit meshes ship several
@@ -424,8 +433,8 @@ func (l *loading) loadMorphs(assets *Assets, cfg character.Config) error {
 	if err != nil {
 		return err
 	}
-	if morphs.NumVerts != len(l.Positions) {
-		return fmt.Errorf("TRI vertices %d != head vertices %d", morphs.NumVerts, len(l.Positions))
+	if authored := len(l.Positions) - len(l.midpoints); morphs.NumVerts != authored {
+		return fmt.Errorf("TRI vertices %d != head vertices %d", morphs.NumVerts, authored)
 	}
 	headMatrix := l.shape.BoneMatrices["NPC Head [Head]"]
 	for _, name := range cfg.MorphNames {
@@ -434,7 +443,7 @@ func (l *loading) loadMorphs(assets *Assets, cfg character.Config) error {
 		for i, delta := range deltas {
 			world[i] = mathutil.TransformDirection(headMatrix, delta)
 		}
-		l.Morphs = append(l.Morphs, Morph{Name: name, Deltas: world})
+		l.Morphs = append(l.Morphs, Morph{Name: name, Deltas: l.withMidpoints(world)})
 	}
 	return nil
 }
