@@ -2,6 +2,7 @@ package character
 
 import (
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 
@@ -39,6 +40,24 @@ const (
 type MeshOptions struct {
 	Skip map[string]bool
 	Tint *mathutil.Vec3
+	// HairName renames a hairstyle mesh and strips its doubled strand layer.
+	// Hairstyle mods leave generic shape names that nothing recognises as hair.
+	HairName string
+	// HairTrim cuts strands lying entirely inside it. Needs HairName.
+	HairTrim *MirroredBox
+}
+
+// MirroredBox covers both sides of the head: X bounds apply to |x|.
+type MirroredBox struct{ Min, Max mathutil.Vec3 }
+
+func (b MirroredBox) Contains(p mathutil.Vec3) bool {
+	p[0] = math.Abs(p[0])
+	for axis := range p {
+		if p[axis] <= b.Min[axis] || p[axis] >= b.Max[axis] {
+			return false
+		}
+	}
+	return true
 }
 
 type Mesh struct {
@@ -68,10 +87,11 @@ type Config struct {
 	// SubdivideHead splits each HeadShape and follower triangle into four before
 	// ShapeOffsets apply, giving the offsets more vertices to work with.
 	SubdivideHead bool
-	HeadTriBSA    string
-	HeadTri       string
-	MorphNames    []string
-	Remap         map[string]string
+	// HeadTri is a path inside HeadTriBSA, or a file on disk when that is empty.
+	HeadTriBSA string
+	HeadTri    string
+	MorphNames []string
+	Remap      map[string]string
 }
 
 type loader func(root, home, staging string) Config
@@ -79,14 +99,16 @@ type loader func(root, home, staging string) Config
 var loaders = map[string]loader{
 	"aster":       loadAster,
 	"lydia":       loadLydia,
+	"lydia_3ba":   loadLydia3BA,
 	"lydia_nude":  loadLydiaNude,
 	"serana":      loadSerana,
 	"serana_nude": loadSeranaNude,
 	"vera":        loadVera,
+	"vera_nude":   loadVeraNude,
 }
 
 func Names() []string {
-	return []string{"aster", "lydia", "lydia_nude", "serana", "serana_nude", "vera"}
+	return []string{"aster", "lydia", "lydia_3ba", "lydia_nude", "serana", "serana_nude", "vera", "vera_nude"}
 }
 
 func Load(name, root string) (Config, error) {

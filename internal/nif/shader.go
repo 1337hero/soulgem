@@ -2,6 +2,9 @@ package nif
 
 import "soulgem/internal/mathutil"
 
+// hairTintShader is the BSLightingShaderProperty type that ends in a tint colour.
+const hairTintShader = 6
+
 // readShader reads BSLightingShaderProperty, the only shader carrying the
 // texture set and specular values the exporter uses. Anything else is recorded
 // by name so callers can see what a shape actually had.
@@ -26,9 +29,14 @@ func (f *File) readShader(ref int, shape *Shape) error {
 	c.Skip(4)  // refraction strength
 	glossiness := c.F32()
 	specular := c.F32s(3)
+	c.Skip(12) // specular strength, lighting effects 1 and 2
+	if shaderType == hairTintShader {
+		shape.hairTintAt = c.Off()
+	}
 	if err := c.Err(); err != nil {
 		return err
 	}
+	shape.textureBlock = textureRef
 	shape.ShaderType = shaderType
 	shape.ShaderFlags1, shape.ShaderFlags2 = flags1, flags2
 	shape.Glossiness = glossiness

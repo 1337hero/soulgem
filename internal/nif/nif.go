@@ -41,6 +41,10 @@ type Shape struct {
 	Glossiness                 float64
 	SkinWeights                [][]BoneWeight
 	BoneMatrices               map[string]mathutil.Mat4
+
+	// Offsets into the file that Rewrite patches; zero when absent. textureBlock is -1.
+	positionsAt, hairTintAt int
+	textureBlock            int
 }
 
 func newShape() *Shape {
@@ -48,6 +52,7 @@ func newShape() *Shape {
 		Specular:     mathutil.Vec3{1, 1, 1},
 		Glossiness:   80,
 		BoneMatrices: make(map[string]mathutil.Mat4),
+		textureBlock: -1,
 	}
 }
 
@@ -66,10 +71,12 @@ type File struct {
 	NodeTree    map[string]Node
 	NodeOrder   []string
 
-	strings      []string
-	blockOffsets []int
-	data         []byte
-	nodeName     map[int]string
+	strings []string
+	// The header spans Rewrite rebuilds: block sizes, then the string table.
+	sizesAt, stringsAt, stringsEnd int
+	blockOffsets                   []int
+	data                           []byte
+	nodeName                       map[int]string
 	// parent and nodeTF index the scene graph by block, and are what the
 	// skinning readers resolve bone globals against.
 	parent map[int]int

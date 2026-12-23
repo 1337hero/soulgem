@@ -108,7 +108,67 @@ func Resolve(assets *Assets, cfg character.Config) (*Scene, error) {
 		scene.Parts = append(scene.Parts, parts[i].Part)
 	}
 	followMorphs(scene.Parts, cfg.HeadShape, cfg.MorphFollowers)
+	scene.pruneJoints()
 	return scene, nil
+}
+
+// pruneJoints drops joints no part references and their ancestors-only chains,
+// then remaps every joint index. Game skeletons (XPMSSE, skirt-bone builds)
+// carry bones no worn mesh weights to; Bevy supports 256 joints per skin, and
+// physics bones must stay under that cap.
+func (s *Scene) pruneJoints() {
+	used := make([]bool, len(s.Joints))
+	parent := make([]int, len(s.Joints))
+	for i := range parent {
+		parent[i] = -1
+	}
+	for i, joint := range s.Joints {
+		for _, child := range joint.Children {
+			parent[child] = i
+		}
+	}
+	for _, part := range s.Parts {
+		for _, joints := range part.Joints {
+			for _, joint := range joints {
+				used[joint] = true
+			}
+		}
+	}
+	for i, keep := range used {
+		for p := parent[i]; keep && p >= 0; p = parent[p] {
+			used[p] = true
+		}
+	}
+	reindex := make([]int, len(s.Joints))
+	kept := make([]Joint, 0, len(s.Joints))
+	for i, joint := range s.Joints {
+		if !used[i] {
+			reindex[i] = -1
+			continue
+		}
+		reindex[i] = len(kept)
+		joint.Children = nil
+		kept = append(kept, joint)
+	}
+	var roots []int
+	for i := range s.Joints {
+		if !used[i] {
+			continue
+		}
+		if p := parent[i]; p >= 0 {
+			kept[reindex[p]].Children = append(kept[reindex[p]].Children, reindex[i])
+		} else {
+			roots = append(roots, reindex[i])
+		}
+	}
+	for _, part := range s.Parts {
+		for v := range part.Joints {
+			for k, joint := range part.Joints[v] {
+				part.Joints[v][k] = uint16(reindex[joint])
+			}
+		}
+	}
+	s.Joints, s.Roots = kept, roots
 }
 
 // addJoints flattens the skeleton into topological order: a joint is emitted
@@ -206,13 +266,19 @@ func loadParts(cfg character.Config, skeleton map[string]mathutil.Mat4) ([]loadi
 				continue
 			}
 			seen[key] = true
+			name, normals, triangles := shape.Name, shape.Normals, shape.Triangles
+			if mesh.Options.HairName != "" {
+				name = mesh.Options.HairName
+				normals, triangles = singleLayer(shape, mesh.Options.HairTrim)
+			}
 			parts = append(parts, loading{
 				Part: Part{
 					Source:    mesh.Path,
-					Name:      shape.Name,
+					Name:      name,
 					Positions: worldPositions(shape),
 					UVs:       shape.UVs,
-					Triangles: shape.Triangles,
+					Normals:   normals,
+					Triangles: triangles,
 				},
 				shape:   shape,
 				options: mesh.Options,
@@ -285,9 +351,8 @@ func smoothNormals(parts []loading) {
 	for i := range parts {
 		part := &parts[i]
 		lower := strings.ToLower(part.Name)
-		if len(part.shape.Normals) != 0 &&
+		if len(part.Normals) != 0 &&
 			(strings.Contains(lower, "hair") || strings.Contains(lower, "eyes")) {
-			part.Normals = part.shape.Normals
 			continue
 		}
 		base := len(positions)
@@ -371,9 +436,9 @@ func (m Material) ImageName() string {
 
 func (l *loading) resolveMaterial(assets *Assets, cfg character.Config) error {
 	shape := l.shape
-	material := Material{Name: shape.Name}
+	material := Material{Name: l.Name}
 	tint := l.options.Tint
-	if tint == nil && strings.Contains(strings.ToLower(shape.Name), "hair") {
+	if tint == nil && strings.Contains(strings.ToLower(l.Name), "hair") {
 		tint = cfg.HairTint
 	}
 	if tint != nil {
@@ -421,11 +486,7 @@ func AlphaMode(shape *nif.Shape) (string, float64) {
 // loadMorphs attaches the FaceGen visemes and expressions to the head, rotated
 // out of the head bone's space into the mesh's.
 func (l *loading) loadMorphs(assets *Assets, cfg character.Config) error {
-	archive, err := assets.Archive(cfg.Data, cfg.HeadTriBSA)
-	if err != nil {
-		return err
-	}
-	data, err := archive.Read(cfg.HeadTri)
+	data, err := readHeadTri(assets, cfg)
 	if err != nil {
 		return err
 	}
@@ -446,6 +507,17 @@ func (l *loading) loadMorphs(assets *Assets, cfg character.Config) error {
 		l.Morphs = append(l.Morphs, Morph{Name: name, Deltas: l.withMidpoints(world)})
 	}
 	return nil
+}
+
+func readHeadTri(assets *Assets, cfg character.Config) ([]byte, error) {
+	if cfg.HeadTriBSA == "" {
+		return os.ReadFile(cfg.HeadTri)
+	}
+	archive, err := assets.Archive(cfg.Data, cfg.HeadTriBSA)
+	if err != nil {
+		return nil, err
+	}
+	return archive.Read(cfg.HeadTri)
 }
 
 func resolve(data, path string) string {

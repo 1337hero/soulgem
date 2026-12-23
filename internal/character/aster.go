@@ -20,10 +20,10 @@ func loadAster(root, _, staging string) Config {
 		Meshes: []Mesh{
 			{Path: filepath.Join(eilhart, "meshes/NS/Eilhart/PE_1.nif")},
 			{Path: filepath.Join(hands, "femalehands_1.nif")},
-			{Path: filepath.Join(bijin, "meshes/actors/character/FaceGenData/FaceGeom/skyrim.esm/000A2C8F.NIF")},
+			{Path: filepath.Join(bijin, "meshes/actors/character/FaceGenData/FaceGeom/Skyrim.esm/000A2C8F.NIF")},
 		},
 		BodyMatch: "character/skin/female", BodyFactors: mathutil.Vec3{0.9372 * 1.92, 0.8667 * 1.86, 0.8667 * 1.85},
-		FaceTint:  "actors/character/FaceGenData/FaceTint/skyrim.esm/000A2C8F.dds",
+		FaceTint:  "actors/character/FaceGenData/FaceTint/Skyrim.esm/000A2C8F.dds",
 		HeadShape: "JordisHeadHP", HeadTriBSA: HeadTriBSA, HeadTri: HeadTri,
 		MorphNames: append([]string(nil), MorphNames...),
 		Remap: map[string]string{

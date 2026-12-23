@@ -14,7 +14,7 @@ func loadSerana(root, _, staging string) Config {
 	roots := []string{filepath.Join(root, "characters/serana"), seranaholic, tpa}
 	hair := mathutil.Vec3{0.008, 0.008, 0.012}
 	head := filepath.Join(seranaholic,
-		"meshes/actors/character/FaceGenData/FaceGeom/Dawnguard.esm/00002b6c.nif")
+		"meshes/actors/character/FaceGenData/FaceGeom/Dawnguard.esm/00002B6C.nif")
 	return Config{
 		Name: "Serana", Data: Data, DataRoots: roots,
 		TextureBSAs: append([]string(nil), TextureBSAs...),

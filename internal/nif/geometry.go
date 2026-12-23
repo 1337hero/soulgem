@@ -223,6 +223,7 @@ func (f *File) readTriShapeData(ref int, shape *Shape) error {
 	numVerts := int(c.U16())
 	c.Skip(2) // keep flags, compress flags
 	if c.U8() != 0 {
+		shape.positionsAt = c.Off()
 		for range c.Count(numVerts, 12, "vertex") {
 			shape.Positions = append(shape.Positions, vec3(c))
 		}

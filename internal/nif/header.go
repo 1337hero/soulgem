@@ -50,16 +50,19 @@ func (f *File) readHeader() error {
 		types[i] = c.SizedString()
 	}
 	typeIndex := c.U16s(c.Count(numBlocks, 2, "block"))
+	f.sizesAt = c.Off()
 	sizes := make([]uint32, len(typeIndex))
 	for i := range sizes {
 		sizes[i] = c.U32()
 	}
+	f.stringsAt = c.Off()
 	numStrings := c.Count(int(c.U32()), 4, "string")
 	c.Skip(4) // max string length
 	f.strings = make([]string, numStrings)
 	for i := range f.strings {
 		f.strings[i] = c.SizedString()
 	}
+	f.stringsEnd = c.Off()
 	c.Skip(4) // unknown int
 	if err := c.Err(); err != nil {
 		return err
