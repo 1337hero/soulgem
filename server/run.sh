@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Start the Soulgem companion stack: whisper ASR + Qwen TTS + orchestrator.
 # LLM is assumed already running via llama-swap on :8082.
-# SOUL=<name> selects souls/<name>/ (default lydia); its config.json may set
-# voice_ref for the TTS clone.
+# SOUL=<name> selects souls/<name>/ (default aster, the one soul that ships in
+# git); its config.json may set voice_ref for the TTS clone.
 set -e
 cd "$(dirname "$0")/.."
 
-export SOUL="${SOUL:-lydia}"
+export SOUL="${SOUL:-aster}"
 VOICE_REF=$(bun -e "console.log(JSON.parse(await Bun.file('souls/$SOUL/config.json').text()).voice_ref ?? '')")
 
 # Machine-specific paths, overridable so this runs somewhere other than ArchBox.

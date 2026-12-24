@@ -11,7 +11,7 @@ import { embedText } from './embed.ts'
 import { Store, tierOf } from './store.ts'
 
 export async function createCompanion({
-  root = dirname(import.meta.dir), port = 8471, bootSoul = Bun.env.SOUL ?? 'lydia',
+  root = dirname(import.meta.dir), port = 8471, bootSoul = Bun.env.SOUL ?? 'aster',
   llmUrl = 'http://127.0.0.1:8082/v1/chat/completions', stages = defaultStages,
   idleMs = 60_000, embed = embedText,
 } = {}) {
