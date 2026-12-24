@@ -21,9 +21,14 @@ Prerequisites (all machine-local, paths hardcoded in `server/run.sh`):
   mouth falls back to jaw-flap
 
 ```sh
+bun install && bun run build  # once in a fresh clone (bundle.js is a build output)
 bun start               # whisper :8124 + TTS :8123 + orchestrator :8471
-SOUL=example bun start  # pick a different soul (default: lydia)
+SOUL=lydia bun start    # pick a different soul (default: aster)
 ```
+
+A fresh clone needs no Skyrim files at all: the three character GLBs (geometry,
+joints, face morphs and textures are all embedded), every animation, the dance
+music and Aster's voice reference ship in git.
 
 ## Souls
 

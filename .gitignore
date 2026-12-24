@@ -1,20 +1,18 @@
-# --- game-derived assets ---
+# --- rebuild inputs + local scratch: only needed to *rebuild* a GLB, which
+# also needs the game install, so they stay local. The committed GLBs are
+# self-contained (geometry, joints, morphs, textures) and anims/music ship. ---
 characters/*/textures/
 characters/*/source/
-characters/*/*.glb
 body.glb
 lydia.html
 texcache/
-anims/*
-!anims/.gitkeep
-music/
 tts_samples/
 
 # --- souls are personal (persona, voice, memory) — only Aster, the example, ships ---
 souls/*
 !souls/aster/
 souls/aster/memory/*
-souls/aster/voice_ref.wav
+souls/*/*.bak
 !souls/aster/memory/.gitkeep
 
 # --- private character variants: source and baselines stay local; each one

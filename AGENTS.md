@@ -7,12 +7,19 @@ Operational guide for agents (and future Mike). The architecture doc is
 
 ```sh
 bun start               # whisper :8124 + TTS :8123 + orchestrator :8471
-SOUL=example bun start  # soul select (default lydia)
+SOUL=serana bun start   # soul select (default aster — the soul that ships)
 bun run build           # REQUIRED after editing main.js — index.html loads bundle.js
 bun test                # server + client tests (temporary stores/services)
 bun run check           # strict types + max-20 complexity + tests + client build
 go test ./...           # Go parser/pipeline/TTS unit tests
 ```
+
+A fresh clone runs with zero game files: the three GLBs (self-contained —
+geometry, joints, morph targets, embedded PNGs), every `anims/*.anim` + index,
+`music/dance_*.ogg` and Aster's `voice_ref.wav` are all in git. Only
+`characters/*/textures/` (the DDS a rebuild reads) and the machine-local
+whisper/TTS/llama-swap setup are outside it. `bun run rhubarb` fetches the
+optional lip-sync binary; without it the mouth falls back to jaw-flap.
 
 llama-swap on :8082 is systemd-managed and assumed running. GPU status:
 `rocm-smi` (never nvidia-smi). `HIP_VISIBLE_DEVICES`, never CUDA_.
@@ -33,16 +40,15 @@ Everything else a character owns lives under `characters/<name>/`:
 
     characters/aster/
       aster.sha256                                  # build baseline (committed)
-      aster.glb                                     # build output (gitignored)
+      aster.glb                                     # build output (committed)
       textures/actors/character/skin/…              # override DDS (gitignored)
       textures/actors/character/head/…
 
 `characters/<name>` is the first entry in that character's `DataRoots`, so it
 shadows every staging mod and the game Data dir. Because we own these paths,
 every override is reached through an explicit `Remap` entry rather than by
-happening to sit where a third-party mod put it. The DDS themselves are
-game-derived and untracked — repopulate them by copying out of Vortex staging
-(see "Swapping outfits") and confirm with `--verify`.
+happening to sit where a third-party mod put it. Repopulate the DDS by copying
+them out of Vortex staging (see "Swapping outfits") and confirm with `--verify`.
 
 Note `characters/lydia/textures/…/skin/` is a byte-identical copy of Aster's:
 they wear the same Bijin skin. That is deliberate duplication — it keeps the
@@ -161,8 +167,7 @@ mkdir -p music
 for n in 1 2 3 4; do ffmpeg -v error -y -i "<Data>/music/Dance4Me/dance$n.xwm" -c:a libvorbis -q:a 5 music/dance_$n.ogg; done
 ```
 
-Both `anims/*` and `music/` are gitignored (game-derived). `dance_N` clip
-pairs with `dance_N.ogg` by index.
+`dance_N` clip pairs with `dance_N.ogg` by index.
 
 ## Souls
 
@@ -175,7 +180,7 @@ relationship-tier voice; omit for the neutral default), `lighting` (optional per
 for soft self-shadowing from the key (off by default), `fineHair: true`
 (soft blended strand tips), and `backdrop` (CSS color behind her in the void) — rides the state
 msg, omitted fields keep the stock rig, so Lydia stays stock). Only
-example/ is committed; souls are personal.
+aster/ is committed; souls are personal.
 
 **Memory (cortex-lite):** `memory/cortex.db` (SQLite+FTS notes + MiniLM
 vectors + cached bulletin) + `memory/state.json` (meter). Legacy
