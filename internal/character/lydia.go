@@ -6,6 +6,8 @@ import (
 	"soulgem/internal/mathutil"
 )
 
+func init() { register("lydia", loadLydia) }
+
 func loadLydia(root, _, staging string) Config {
 	gto := filepath.Join(staging, "Girl's Travel Outfit CBBE-125910-1-1-2-1727489948")
 	bijin := filepath.Join(staging, "Bijin Warmaidens SE v3.1.3-1825-3-1-3")

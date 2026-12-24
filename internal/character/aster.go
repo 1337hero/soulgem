@@ -6,6 +6,8 @@ import (
 	"soulgem/internal/mathutil"
 )
 
+func init() { register("aster", loadAster) }
+
 func loadAster(root, _, staging string) Config {
 	bijin := filepath.Join(staging, "Bijin Warmaidens SE v3.1.3-1825-3-1-3")
 	eilhart := filepath.Join(staging, "Eilhart Dress - SSE CBBE BodySlide-22270-1-0-1546282298")

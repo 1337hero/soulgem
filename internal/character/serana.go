@@ -6,6 +6,8 @@ import (
 	"soulgem/internal/mathutil"
 )
 
+func init() { register("serana", loadSerana) }
+
 func loadSerana(root, _, staging string) Config {
 	seranaholic := filepath.Join(staging, "Seranaholic SSE 1.8-13027-1-8-5-1642185840")
 	tpa := filepath.Join(staging, "Twilight Princess Armor Mashup-71182-5-2-1719932881")

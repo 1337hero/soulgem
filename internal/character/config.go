@@ -4,13 +4,26 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"soulgem/internal/mathutil"
 )
 
 // Data is the Skyrim SE install used by the offline asset pipeline. Commands
 // that need it fail with a clear path when it is absent, and tests skip.
-const Data = "/home/mikekey/.local/share/Steam/steamapps/common/Skyrim Special Edition/Data"
+// SKYRIM_DATA overrides it for an install outside the default Steam library.
+var Data = skyrimData()
+
+func skyrimData() string {
+	if path := os.Getenv("SKYRIM_DATA"); path != "" {
+		return path
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return ""
+	}
+	return filepath.Join(home, ".local/share/Steam/steamapps/common/Skyrim Special Edition/Data")
+}
 
 var (
 	TextureBSAs = []string{
@@ -68,17 +81,20 @@ type Config struct {
 
 type loader func(root, home, staging string) Config
 
-var loaders = map[string]loader{
-	"aster":       loadAster,
-	"lydia":       loadLydia,
-	"lydia_3ba":   loadLydia3BA,
-	"lydia_nude":  loadLydiaNude,
-	"serana":      loadSerana,
-	"serana_nude": loadSeranaNude,
-}
+var loaders = map[string]loader{}
+
+// register is called from each character file's init, so a character exists
+// exactly when its source file does: no roster to edit when one is added or
+// kept out of the tree.
+func register(name string, l loader) { loaders[name] = l }
 
 func Names() []string {
-	return []string{"aster", "lydia", "lydia_3ba", "lydia_nude", "serana", "serana_nude"}
+	names := make([]string, 0, len(loaders))
+	for name := range loaders {
+		names = append(names, name)
+	}
+	slices.Sort(names)
+	return names
 }
 
 func Load(name, root string) (Config, error) {
