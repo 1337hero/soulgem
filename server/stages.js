@@ -8,13 +8,9 @@ import { SHAPE_VISEME } from './protocol.ts'
 const WHISPER_URL = Bun.env.LYDIA_ASR_URL ?? 'http://127.0.0.1:8124/inference'
 const TTS_URL = Bun.env.LYDIA_TTS_URL ?? 'http://127.0.0.1:8123/speak'
 const RHUBARB = Bun.env.LYDIA_RHUBARB ?? join(import.meta.dir, 'rhubarb/rhubarb')
-// pocketSphinx (default) uses the dialog text; ~2.3s init + 0.79x audio, one
-// core, no daemon mode — slow serially, but 8 concurrent invocations cost
-// barely more than 1, so companion.js pipelines it off the critical path.
-// 'phonetic' is acoustic-only (ignores the transcript) and ~5x faster if the
-// first-sentence latency ever needs it.
-// phonetic: ~5x faster than pocketSphinx, keeps the first sentence off a
-// multi-second critical path. pocketSphinx mouths slightly better but costs
+// 'phonetic' (default) ignores the transcript and ran ~10x realtime here (24.5s
+// of audio in 2.5s), so the first sentence never waits on a recognizer init.
+// pocketSphinx aligns to the dialog text and mouths slightly better but pays
 // 2.3s init + 0.79x audio on EVERY first chunk (Mike accepted the trade).
 const RECOGNIZER = Bun.env.LYDIA_RHUBARB_RECOGNIZER ?? 'phonetic'
 

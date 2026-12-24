@@ -25,6 +25,16 @@ cleanup() {
 }
 trap cleanup EXIT
 
+# Rhubarb (per-syllable lip sync) is a 90 MB third-party binary, so it is not in
+# git. Fetch it once, in the background, non-fatally: until it lands — or on an
+# offline box — chunks jaw-flap on loudness. Off CHILDREN on purpose: a download
+# started here should finish even if this stack is stopped.
+if [[ ! -x server/rhubarb/rhubarb && -f scripts/fetch-rhubarb.sh ]]; then
+  echo "fetching rhubarb lip sync (~90 MB, background)"
+  ( bash scripts/fetch-rhubarb.sh \
+    || echo "rhubarb fetch failed — 'bun run rhubarb' for per-syllable lip sync; jaw-flapping until then" >&2 ) &
+fi
+
 "$WHISPER_BIN" -m "$WHISPER_MODEL" --host 127.0.0.1 --port 8124 &
 CHILDREN+=($!)
 

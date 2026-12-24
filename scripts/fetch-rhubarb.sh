@@ -1,8 +1,15 @@
 #!/usr/bin/env bash
 # Fetch Rhubarb Lip Sync (MIT) for this platform into server/rhubarb/.
 # Optional: without it the stack falls back to jaw-flap lip sync.
+# Idempotent — run.sh calls this on boot, so an installed copy is a no-op.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+
+dest=server/rhubarb
+if [[ -x "$dest/rhubarb" && -d "$dest/res" ]]; then
+  echo "rhubarb already in $dest"
+  exit 0
+fi
 
 version=1.14.0
 case "$(uname -s)-$(uname -m)" in
@@ -19,14 +26,14 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
 echo "fetching $url"
-curl -fL --silent --show-error -o "$tmp/rhubarb.zip" "$url"
+# Bounded: boot runs this in the background, so a dead network must fail, not hang.
+curl -fL --silent --show-error --connect-timeout 10 --max-time 600 -o "$tmp/rhubarb.zip" "$url"
 
 if command -v sha256sum >/dev/null; then check=(sha256sum -c -); else check=(shasum -a 256 -c -); fi
 echo "$sha  $tmp/rhubarb.zip" | "${check[@]}"
 
 unzip -q "$tmp/rhubarb.zip" -d "$tmp/x"
 src=$(find "$tmp/x" -mindepth 1 -maxdepth 1 -type d | head -1)
-dest=server/rhubarb
 rm -rf "$dest"
 mkdir -p "$dest"
 cp "$src/rhubarb" "$src"/LICENSE.md "$src"/README.adoc "$src"/CHANGELOG.md "$dest/"

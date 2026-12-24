@@ -9,20 +9,35 @@ on this machine (3x R9700).
 
 ## Run the companion
 
-Prerequisites (all machine-local, paths hardcoded in `server/run.sh`):
-- llama-swap already serving on :8082 (systemd) with the soul's model
-  registered (Lydia: `GLM-4.7-Flash`) — the stack assumes it, run.sh does not
+Prerequisites (everything here is machine-local and outside git; each path has
+an env override, with the defaults in `server/run.sh`, `cmd/tts-server` and
+`server/stages.js`):
+- **bun** + `bun install`; **Go and a C toolchain** — `bun start` compiles
+  `bin/tts-server` (cgo) on every boot
+- **ffmpeg** on PATH — every voice turn transcodes the browser's webm/opus clip
+  to 16 kHz wav
+- **llama-swap** already serving on :8082 (systemd) with the soul's model
+  registered (Aster: `GLM-4.7-Flash`) — the stack assumes it, run.sh does not
   start it
-- whisper.cpp Vulkan build + large-v3-turbo model (paths in run.sh)
-- Qwen3-TTS engine at `~/Experiments/voice/qwen3-tts-fast` (qwentts.cpp/Vulkan,
-  Q6_K — the Go server binds its native C ABI directly; no Python or torch)
-- optional: Rhubarb Lip Sync for per-syllable lip sync — `bun run rhubarb`
-  fetches the 1.14.0 release (~90 MB) into `server/rhubarb/`; without it the
-  mouth falls back to jaw-flap
+- **whisper.cpp Vulkan server + a whisper model**: `WHISPER_BIN` default
+  `~/Experiments/voice/whisper.cpp/build-vulkan/bin/whisper-server`,
+  `WHISPER_MODEL` default
+  `~/.local/share/whisper/models/ggml-large-v3-turbo.bin`
+- **Qwen3-TTS engine** at `~/Experiments/voice/qwen3-tts-fast` (qwentts.cpp,
+  Vulkan, Q6_K): `models/qwen-talker-0.6b-base-Q6_K.gguf`, a
+  `qwen-tokenizer-12hz-*.gguf` codec and its `libqwen.so`, which the Go server
+  dlopen()s — no Python or torch at runtime. `TTS_GGUF_DIR`, `TTS_TALKER`,
+  `TTS_CODEC`, `TTS_REF`, `QWENTTS_CPP_LIB_DIR`, `TTS_PORT`
+- a **Vulkan GPU** — the TTS server pins `GGML_VK_VISIBLE_DEVICES=1` and
+  `VK_DRIVER_FILES=/usr/share/vulkan/icd.d/radeon_icd.json` unless you set them
+- **Rhubarb Lip Sync** — optional, per-syllable lip sync. 90 MB of third-party
+  binary, so not in git: the first `bun start` fetches it into `server/rhubarb/`
+  in the background (the download survives stopping the stack), and until it
+  lands — or offline — the mouth falls back to jaw-flap. `bun run rhubarb`
+  fetches it up front and is a no-op once installed
 
 ```sh
 bun install && bun run build  # once in a fresh clone (bundle.js is a build output)
-bun run rhubarb         # once: per-syllable lip sync (without it she only jaw-flaps)
 bun start               # whisper :8124 + TTS :8123 + orchestrator :8471
 SOUL=lydia bun start    # pick a different soul (default: aster)
 ```

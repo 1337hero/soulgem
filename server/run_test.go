@@ -48,6 +48,19 @@ sleep 30
 	if err := os.WriteFile(filepath.Join(serverDir, "run.sh"), script, 0o755); err != nil {
 		t.Fatal(err)
 	}
+	// The launcher fetches Rhubarb when it is missing; the real script in the
+	// sandbox keeps that path honest while the curl stub keeps it off the network.
+	s.stub("curl", `touch "$MARKERS/rhubarb-fetch"; exit 6`)
+	fetch, err := os.ReadFile("../scripts/fetch-rhubarb.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(dir, "scripts"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "scripts/fetch-rhubarb.sh"), fetch, 0o755); err != nil {
+		t.Fatal(err)
+	}
 	s.stub("tts-server", `
 touch "$MARKERS/tts-started"
 trap 'kill "$child" 2>/dev/null; touch "$MARKERS/tts-stopped"; exit 0' TERM
@@ -180,5 +193,66 @@ func TestTTSFailureStopsStartup(t *testing.T) {
 	}
 	if s.ran("bun-run") {
 		t.Error("orchestrator started without TTS")
+	}
+}
+
+// TestMissingRhubarbIsFetchedInBackground covers the one prerequisite that is
+// not in git: boot starts the download without waiting for it, and the stack
+// comes up even when that download fails (offline box, jaw-flap fallback).
+func TestMissingRhubarbIsFetchedInBackground(t *testing.T) {
+	s := newStack(t)
+	cmd := s.command()
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+		_, _ = cmd.Process.Wait()
+	}()
+
+	if !s.waitFor("bun-run", 10*time.Second) {
+		t.Fatal("a failed Rhubarb fetch stopped the stack")
+	}
+	if !s.waitFor("rhubarb-fetch", 10*time.Second) {
+		t.Error("Rhubarb was never fetched")
+	}
+}
+
+// TestInstalledRhubarbIsNotRefetched: re-downloading 90 MB on every boot is the
+// regression guarded here, at both levels — the launcher and the fetch script.
+func TestInstalledRhubarbIsNotRefetched(t *testing.T) {
+	s := newStack(t)
+	rhubarb := filepath.Join(s.dir, "server/rhubarb")
+	if err := os.MkdirAll(filepath.Join(rhubarb, "res"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	binary := filepath.Join(rhubarb, "rhubarb")
+	if err := os.WriteFile(binary, []byte("#!/bin/sh\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	cmd := s.command()
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+		_, _ = cmd.Process.Wait()
+	}()
+
+	if !s.waitFor("bun-run", 10*time.Second) {
+		t.Fatal("the stack never started")
+	}
+	if s.ran("rhubarb-fetch") {
+		t.Error("an installed Rhubarb was fetched again")
+	}
+
+	verify := exec.Command("bash", "scripts/fetch-rhubarb.sh")
+	verify.Dir = s.dir
+	verify.Env = append(os.Environ(), "PATH="+s.dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	if out, err := verify.CombinedOutput(); err != nil {
+		t.Errorf("fetch script rejected an installed copy: %v: %s", err, out)
+	} else if s.ran("rhubarb-fetch") {
+		t.Error("the fetch script downloaded over an installed copy")
 	}
 }
