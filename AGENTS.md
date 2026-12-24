@@ -17,13 +17,50 @@ go test ./...           # Go parser/pipeline/TTS unit tests
 A fresh clone runs with zero game files: the three GLBs (self-contained —
 geometry, joints, morph targets, embedded PNGs), every `anims/*.anim` + index,
 `music/dance_*.ogg` and Aster's `voice_ref.wav` are all in git. Only
-`characters/*/textures/` (the DDS a rebuild reads) and the machine-local
-whisper/TTS/llama-swap setup are outside it. `bun run rhubarb` fetches the
+`characters/*/textures/` (the DDS a rebuild reads), the Skyrim install and
+Vortex-staged mods every rebuild reads (see *Asset pipeline*), and the
+machine-local whisper/TTS/llama-swap setup are outside it. `bun run rhubarb` fetches the
 optional lip-sync binary; without it the mouth falls back to jaw-flap.
 
 llama-swap on :8082 is systemd-managed and assumed running. GPU status:
 `rocm-smi` (never nvidia-smi). `HIP_VISIBLE_DEVICES`, never CUDA_.
 
+## Asset pipeline (Skyrim SE + Vortex)
+
+Everything committed is a baked output. *Regenerating* it reads live files
+from a Skyrim Special Edition install and its Vortex-staged mods — neither
+is in git, both are machine-local. No mod is ever deployed into the game
+Data: a character config's `DataRoots` point straight into Vortex staging,
+and `TextureBSAs` opts that character into the game's own archives.
+
+Mesh and texture paths resolve against the roots in order, first hit wins:
+
+1. `characters/<name>/` — our own DDS copies (the Bijin skin under
+   `…/textures/actors/character/…`). First root is why every override is an
+   explicit `Remap` rather than a staging accident.
+2. The staging mods listed in that character's `DataRoots` — skin/face
+   replacers (Bijin Warmaidens, Seranaholic), outfit NIFs, and CBBE where an
+   outfit ships no body of its own (aster's Eilhart dress). Outfits that do
+   ship one (Girl's Travel Outfit, Seranaholic) replace the body meshes.
+3. Game `Data/` — loose files, plus archives: `Skyrim - Textures*.bsa` (the
+   `TextureBSAs` list; vanilla mouth/eye textures), `Skyrim - Meshes0.bsa`
+   (the head `.tri` morphs), `<Game> - Animations.bsa` (HKX), the
+   UHDAP/Voices BSAs `cmd/voice-ref` reads, and FaceGen tints.
+
+Heads are picked by FaceGen *formid* NIF inside a replacer mod (aster
+`Skyrim.esm/000A2C8F`, lydia `Skyrim.esm/000A2C8E` from Bijin; serana
+`Dawnguard.esm/00002B6C` from Seranaholic), not by texture swaps. The
+skeleton is the extracted vanilla `skeleton_female.nif` unless the outfit is
+weighted to CBBE 3BA bones, in which case it is the XPMSSE NIF from staging.
+
+**The concrete machine paths — `<Data>`, `<staging>` — and the exact staging
+folder name of every mod in use are in `EXTRA.md`: gitignored, readable
+here, exists only on ArchBox.** Read it before a rebuild, outfit swap, HKX
+extract or voice-ref pull. A clone has neither EXTRA.md nor game files:
+`cmd/build-glb`, `cmd/bsa`, `cmd/hkx-anim` and `cmd/voice-ref` need a Skyrim
+SE install (`SKYRIM_DATA` overrides the default path) plus the mods named in
+`internal/character/*.go`. The runtime never touches any of this — it loads
+the committed GLBs.
 
 ## Characters (cmd/build-glb + internal/character/)
 
@@ -51,7 +88,7 @@ happening to sit where a third-party mod put it. Repopulate the DDS by copying
 them out of Vortex staging (see "Swapping outfits") and confirm with `--verify`.
 
 Note `characters/lydia/textures/…/skin/` is a byte-identical copy of Aster's:
-they wear the same Bijin skin. That is deliberate duplication — it keeps the
+they wear the same skin. That is deliberate duplication — it keeps the
 characters independent, and git stores the identical blobs once anyway.
 Characters must not affect each other — every optional capability is OFF
 unless that character's config enables it:
@@ -80,10 +117,10 @@ GLB builder/NIF parser edit — it's the proof Lydia didn't move.
 Recipe proven with Girl's Travel Outfit (`internal/character/lydia.go`) and
 Twilight Princess Armor Mashup (`internal/character/serana.go`):
 
-1. **Locate the mod** — Vortex staging:
-   `~/.config/steamtinkerlaunch/vortex/staging/skyrimse/mods/<Mod Name>/`.
-   Mods do NOT need deploying into game Data — `data_roots` in the config
-   resolves meshes/textures straight from staging.
+1. **Locate the mod** — Vortex staging, `<staging>/<Mod Name>/` (the path
+   and installed-mod roster are in `EXTRA.md`). Mods do NOT need deploying
+   into game Data — `data_roots` in the config resolves meshes/textures
+   straight from staging.
 2. **Inspect the NIFs**: `go run ./cmd/nif "<mod>/Meshes/.../torso_1.nif"`
    prints shapes, vert counts, shader types, texture paths. Use weight `_1`
    variants (matches Lydia's Bijin body weight). Skip `_0`, `1stperson*`,
@@ -156,7 +193,7 @@ her own words and the reply's `gesture: 'dance'` starts a looping `dance_*`
 clip plus its music track (`music/dance_N.ogg`, ducked under her voice, capped
 at `DANCE_MS`). Barge-in or the cap ends it. Baked offline from the Dance For
 Me mod (`Dance for me - Dance for you SE(ESPfe)` in Vortex staging + the
-`Dance4Me` music in game Data):
+`Dance4Me` music in game Data; `<staging>`/`<Data>` paths in `EXTRA.md`):
 
 ```sh
 # animations: 4 spline HKX -> anims/dance_1..4.anim (looped, ~300-650KB each)

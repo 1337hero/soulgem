@@ -1,91 +1,115 @@
-# Soulgem
+![Soulgem](docs/soulgem-logo.jpg)
 
-**soulgem.ai** — put a soul in anything. Fully-local voice-driven companions
-built from game characters: push-to-talk → whisper → LLM persona →
-cloned-voice TTS → lip-synced, animated reply in the browser. Persona, voice,
-model, and body are all swappable — the first soul is Lydia (Bijin
-Warmaidens), rendered from game files via three.js. Runs entirely
-on this machine (3x R9700).
-
+> [!WARNING]
 > **A demo/concept app, not a product.** This is published so you can take it
 > apart: the streaming voice loop, the memory layer, the game-asset → GLB
-> pipeline, the persona format. It is tuned to the machine it was written on —
-> three Radeon R9700s, llama-swap on :8082, whisper.cpp and a Qwen3-TTS engine
-> under `~/Experiments` — so expect to edit service paths and GPU pins before
-> it runs anywhere else. Fork it, swap in your own character, voice and model,
-> and make it yours. There is no installer and no support: if it breaks on your
-> box, the code is the documentation.
+> pipeline, the persona format.
+>
+> - Tuned to one machine: 3× Radeon AI PRO R9700, llama-swap on :8082,
+>   whisper.cpp and a Qwen3-TTS engine under `~/Experiments`
+> - Expect to edit service paths and GPU pins before it runs anywhere else
+> - No installer, no support: if it breaks on your box, the code is the
+>   documentation
 
-## Run the companion
+# Soulgem
 
-Copy `.env.example` to `.env` to move any of the machine-local paths and
-service URLs below (`bun start` sources it); unedited, it changes nothing.
+Soulgem is a fully-local, voice-driven companion built from a 3D character:
+push-to-talk → whisper → LLM persona → cloned-voice TTS → lip-synced, animated
+reply in the browser. Persona, voice, model and body are all swappable. The
+first soul is Astra, rendered via three.js. Nothing leaves the machine.
 
-Prerequisites (everything here is machine-local and outside git; each path has
-an env override, with the defaults in `server/run.sh`, `cmd/tts-server` and
-`server/stages.js`):
-- **bun** + `bun install`; **Go and a C toolchain** — `bun start` compiles
-  `bin/tts-server` (cgo) on every boot
-- **ffmpeg** on PATH — every voice turn transcodes the browser's webm/opus clip
-  to 16 kHz wav
-- **llama-swap** already serving on :8082 (systemd) with the soul's model
-  registered (Aster: `GLM-4.7-Flash`) — the stack assumes it, run.sh does not
-  start it
-- **whisper.cpp Vulkan server + a whisper model**: `WHISPER_BIN` default
-  `~/Experiments/voice/whisper.cpp/build-vulkan/bin/whisper-server`,
-  `WHISPER_MODEL` default
-  `~/.local/share/whisper/models/ggml-large-v3-turbo.bin`
-- **Qwen3-TTS engine** at `~/Experiments/voice/qwen3-tts-fast` (qwentts.cpp,
-  Vulkan, Q6_K): `models/qwen-talker-0.6b-base-Q6_K.gguf`, a
-  `qwen-tokenizer-12hz-*.gguf` codec and its `libqwen.so`, which the Go server
-  dlopen()s — no Python or torch at runtime. `TTS_GGUF_DIR`, `TTS_TALKER`,
-  `TTS_CODEC`, `TTS_REF`, `QWENTTS_CPP_LIB_DIR`, `TTS_PORT`
-- a **Vulkan GPU** — the TTS server pins `GGML_VK_VISIBLE_DEVICES=1` and
-  `VK_DRIVER_FILES=/usr/share/vulkan/icd.d/radeon_icd.json` unless you set them
-- **Rhubarb Lip Sync** — optional, per-syllable lip sync. 90 MB of third-party
-  binary, so not in git: the first `bun start` fetches it into `server/rhubarb/`
-  in the background (the download survives stopping the stack), and until it
-  lands — or offline — the mouth falls back to jaw-flap. `bun run rhubarb`
-  fetches it up front and is a no-op once installed
+## What it does
+
+- Streaming voice loop: whisper.cpp ASR → llama-swap LLM → Qwen3-TTS with a
+  cloned voice → Rhubarb viseme lip sync in three.js
+- Souls are directories: persona, model config, voice reference, body mesh and
+  memory all live in `souls/<name>/`
+- Durable memory: SQLite notes recalled by FTS and MiniLM embeddings, plus a
+  relationship meter that shifts her tone as regard climbs
+- Bodies built from real game assets: NIF → GLB, face morphs (16 visemes,
+  blinks, brows, 7 moods), idles, talk, gesture, dance and walk animations
+
+## Quick start
 
 ```sh
-bun install && bun run build  # once in a fresh clone (bundle.js is a build output)
+git clone https://github.com/1337hero/soulgem.git
+cd soulgem
+
+bun install
+bun run build           # once: index.html loads bundle.js, a build output
 bun start               # whisper :8124 + TTS :8123 + orchestrator :8471
 SOUL=lydia bun start    # pick a different soul (default: aster)
 ```
 
-A fresh clone needs no Skyrim files at all: the three character GLBs (geometry,
-joints, face morphs and textures are all embedded), every animation, the dance
-music and Aster's voice reference ship in git.
+Wait for `warmed up` in the output (TTS loads in ~1s, and the stack warms the
+soul's LLM at launch so the first turn skips llama-swap's cold load). Then open
+**http://localhost:8471**.
+
+The character GLBs (geometry, joints, face morphs and textures embedded), every animation, the dance music and Aster's voice reference all ship in git.
+
+### Prerequisites
+
+Everything below is machine-local and outside git. Copy `.env.example` to `.env`
+to point the stack at your own installs: it lists every path and service URL
+with the built-in default commented out, so an unedited copy changes nothing.
+`bun start` sources it.
+
+| Requirement | Notes |
+|---|---|
+| **bun** + `bun install` | also Go and a C toolchain: `bun start` compiles `bin/tts-server` (cgo) every boot |
+| **ffmpeg** on PATH | every voice turn transcodes the browser's webm/opus clip to 16 kHz wav |
+| **llama-swap** on :8082 | the soul's model registered in it (Aster: `GLM-4.7-Flash`). run.sh does not start it |
+| **whisper.cpp** Vulkan server and a whisper model | `WHISPER_BIN`, `WHISPER_MODEL` |
+| **Qwen3-TTS** engine, qwentts.cpp on Vulkan | `TTS_GGUF_DIR`, `TTS_TALKER`, `TTS_CODEC`, `TTS_REF`, `QWENTTS_CPP_LIB_DIR`, `TTS_PORT`. The Go server `dlopen()`s its `libqwen.so`, so there is no Python or torch at runtime |
+| a **Vulkan GPU** | the TTS server pins `GGML_VK_VISIBLE_DEVICES` and `VK_DRIVER_FILES` unless you set them |
+| **Rhubarb Lip Sync** (optional) | per-syllable lip sync. 90 MB binary, so not in git: the first `bun start` fetches it into `server/rhubarb/` in the background. Until it lands, or offline, the mouth falls back to jaw-flap. `bun run rhubarb` fetches it up front |
+
+## Controls
+
+- **Voice**: hold the talk button or `T`, release to send.
+- **Text**: `I` (or the ⌨ button) swaps the talk button for an input; Enter
+  sends, the field stays open, `Esc` returns to voice. The choice persists
+  across reloads. `viewer.say('Hello Lydia')` still works from the console.
+- **dance for me**: a looping clip and its music track, see [While she talks](#while-she-talks).
+- Talking or typing while she speaks barges in and cancels her turn.
+
+Ctrl-C stops everything. run.sh's EXIT trap kills whisper + TTS with it; there
+is no partial restart, and killing the orchestrator restarts the whole stack.
+
+## While she talks
+
+Rhubarb visemes drive the mouth per sentence. `talk_*` clips give her body
+language while she speaks, and one-shot gestures (wave/salute/laugh/applaud/point)
+fire when the model picks them. **dance for me**, or just asking her, plays a
+looping dance clip with its music track ducked under her voice. 10 idle stances
+rotate between turns. Every minute or so she walks to a new spot and turns back
+to you (`viewer.wander` tunables), and she keeps eye contact with the camera
+(`viewer.gaze` tunables).
+
+Scenes: `viewer.setScene('/pano.jpg', {height, radius})` puts her in an equirect
+panorama with a real floor (CC0 panos from Poly Haven work at 4K).
+`viewer.setScene(null)` returns her to the void.
+
+See AGENTS.md for adding any of these.
 
 ## Souls
 
-A soul is a directory under `souls/<name>/`: `persona.md` (character sheet),
-`config.json` (LLM model + reasoning kwargs, `voice_ref` wav for the TTS
-clone, `glb` body, `meter` on/off, optional `tiers` (per-soul relationship-tier
-prose), optional `lighting` — per-soul override
-of the viewer's light rig: exposure + ambient/key/fill/rim color/intensity;
-omit it and the stock rig applies), and `memory/` (that soul's durable
-memories + relationship meter). Copy `souls/aster/` (Aster, a lighthouse
-librarian) to start your own. Everything under `souls/` except Aster is
-gitignored — souls are personal.
+A soul is a directory under `souls/<name>/`:
 
-Wait for `warmed up` in the output (TTS loads in ~1s; the stack also warms the
-soul's LLM at launch so the first turn doesn't pay llama-swap's cold load),
-then open **http://localhost:8471**.
+| File | Holds |
+|---|---|
+| `persona.md` | the character sheet |
+| `config.json` | model, voice ref, body, meter, tiers, lighting |
+| `memory/` | durable memories + relationship meter |
 
-- **Voice** — hold the talk button or `T`, release to send.
-- **Text** — `I` (or the ⌨ button) swaps the talk button for an input; Enter
-  sends, the field stays open, `Esc` returns to voice. The choice persists
-  across reloads. `viewer.say('Hello Lydia')` still works from the console.
-- Talking or typing while she speaks barges in and cancels her turn.
+`config.json` sets the LLM `model` and its reasoning kwargs, `voice_ref` for
+the TTS clone, the `glb` body, and `meter` on/off. Two optional keys: `tiers`
+(relationship-tier prose) and `lighting`, a per-soul override of the viewer's
+light rig (exposure plus ambient/key/fill/rim color and intensity). Omit
+`lighting` and the stock rig applies.
 
-Ctrl-C stops everything (run.sh's EXIT trap kills whisper + TTS with it —
-there is no partial restart; killing the orchestrator restarts the stack).
-
-Service URLs are env-overridable: `LYDIA_ASR_URL`, `LYDIA_TTS_URL`,
-`LYDIA_RHUBARB`, `LYDIA_RHUBARB_RECOGNIZER` (see `server/stages.js`),
-`TTS_PORT`/`TTS_REF` (the Go TTS server).
+Copy `souls/aster/` (Aster, a lighthouse librarian) to start your own.
+Everything under `souls/` except Aster is gitignored. Souls are personal.
 
 ## Layout
 
@@ -103,11 +127,11 @@ Service URLs are env-overridable: `LYDIA_ASR_URL`, `LYDIA_TTS_URL`,
 | `cmd/` | Go CLI entry points for the asset pipeline and TTS |
 | `internal/` | Go parsers, math, character configs, GLB builder, and native TTS binding |
 | `souls/<name>/` | soul pack: persona + config + voice ref + per-soul memory |
-| `AGENTS.md` | how-to: swap outfits/bodies, add animations, souls |
 | `main.js` | three.js client: viewer, idle anims, viseme lipsync, WS voice loop |
+| `AGENTS.md` | how-to: swap outfits/bodies, add animations, souls |
 | `docs/architecture.md` | architecture brief: the Ani reference design, the local build, build history |
 
-**After editing `main.js` (or anything it imports): `bun run build`** —
+**After editing `main.js` (or anything it imports): `bun run build`.**
 index.html loads `bundle.js`, not `main.js`; a stale bundle silently runs old
 client code.
 
@@ -122,32 +146,35 @@ bun test server/ client/
 go test ./...
 ```
 
-Companion integration tests use temporary soul directories, SQLite databases,
-and localhost servers. They do not use personal souls or the live model/TTS
-services. Launcher tests also run in a temporary project with stub executables.
+Companion integration tests use temporary soul directories, SQLite databases and
+localhost servers. They do not use personal souls or the live model/TTS services.
+Launcher tests also run in a temporary project with stub executables.
 
 After changing a NIF parser or GLB builder, also run
-`go run ./cmd/build-glb --verify`. This requires the original game/mod assets
-at the paths in each character config; missing assets prevent verification.
+`go run ./cmd/build-glb --verify`. This requires the original game/mod assets at
+the paths in each character config; missing assets prevent verification.
 
-## Asset pipeline (offline, already baked)
+## Asset pipeline
 
-1. `internal/nif` / `cmd/nif` — minimal NIF parser (LE NiTriShape + SSE BSTriShape/
-   BSDynamicTriShape). Bind-pose skinning via NiSkinData, bone globals from
-   `skeleton_female.nif` by name (facegen NIFs carry identity bone stubs).
-2. `internal/bsa`, `internal/tri` / their commands — BSA v105 extractor (lz4) and FaceGen TRI morph
-   parser (16 visemes, blinks, brows, 7 moods → glTF morph targets).
-3. `cmd/hkx-anim` — decodes SSE Havok spline-compressed animations to
-   `anims/*.anim` (Float32 binary, constant tracks stored once — format in
-   `internal/anim/binary.go`) and regenerates `anims/index.json`; `--reindex` rebuilds the index alone. Any
-   animation is importable.
-4. `cmd/build-glb` — assembles a character: mod/facegen NIFs + real facegen
-   head (resolved by ORIGIN master), face tint baked diffuse×tint×2, DDS→PNG
-   via ImageMagick (`texcache/`, keyed by source path + bake so characters
-   can't poison each other), smooth normals across seams (hair/eyes keep NIF
-   normals). One Go config per character in `internal/character/<name>.go`.
-   Load-bearing arithmetic lives in `internal/mathutil`.
-5. `cmd/voice-ref` — builds a TTS clone reference from any voice type
+Offline, already baked. Only needed to rebuild a body or add animations.
+
+1. `internal/nif` / `cmd/nif`: minimal NIF parser (LE NiTriShape + SSE
+   BSTriShape/BSDynamicTriShape). Bind-pose skinning via NiSkinData, bone globals
+   from `skeleton_female.nif` by name (facegen NIFs carry identity bone stubs).
+2. `internal/bsa`, `internal/tri` / their commands: BSA v105 extractor (lz4) and
+   FaceGen TRI morph parser (16 visemes, blinks, brows, 7 moods → glTF morph
+   targets).
+3. `cmd/hkx-anim`: decodes SSE Havok spline-compressed animations to
+   `anims/*.anim` (Float32 binary, constant tracks stored once; format in
+   `internal/anim/binary.go`) and regenerates `anims/index.json`
+   (`--reindex` rebuilds the index alone). Any animation is importable.
+4. `cmd/build-glb`: assembles a character: mod/facegen NIFs + real facegen head
+   (resolved by ORIGIN master), face tint baked diffuse×tint×2, DDS→PNG via
+   ImageMagick (`texcache/`, keyed by source path + bake so characters can't
+   poison each other), smooth normals across seams (hair/eyes keep NIF normals).
+   One Go config per character in `internal/character/<name>.go`. Load-bearing
+   arithmetic lives in `internal/mathutil`.
+5. `cmd/voice-ref`: builds a TTS clone reference from any voice type
    (fuz → xwma → 60s of 24 kHz mono), e.g.
    `go run ./cmd/voice-ref dlc1seranavoice souls/serana/voice_ref.wav`.
 
@@ -159,19 +186,6 @@ go test ./...                          # Go unit tests
 bun run build                          # rebuild bundle.js
 ```
 
-`go run ./cmd/make-standalone` emits `lydia.html` from `characters/lydia/lydia.glb`
-(static viewer only, GLB inlined, opens from file://) — predates the voice loop
-and doesn't include it.
-
-## While she talks
-
-Rhubarb visemes drive the mouth per sentence; vanilla dialogue animations
-(`talk_*` clips) give her body language while speaking; one-shot gestures
-(wave/salute/laugh/applaud/point) fire when the model picks them; the **dance
-for me** button (or just asking her) sets her dancing to a track,
-ducked under her voice; 10 idle stances rotate between turns, and every
-minute or so she walks to a new spot and turns back to you (`viewer.wander`
-tunables); she keeps eye contact with the camera
-(`viewer.gaze` tunables). Scenes: `viewer.setScene('/pano.jpg', {height,
-radius})` places her in an equirect panorama with a real floor (CC0 panos
-from Poly Haven work great at 4K). See AGENTS.md for adding any of these.
+`go run ./cmd/make-standalone` emits `lydia.html` from
+`characters/lydia/lydia.glb` (static viewer only, GLB inlined, opens from
+file://). It predates the voice loop and doesn't include it.
