@@ -7,7 +7,19 @@ model, and body are all swappable — the first soul is Lydia (Bijin
 Warmaidens), rendered from game files via three.js. Runs entirely
 on this machine (3x R9700).
 
+> **A demo/concept app, not a product.** This is published so you can take it
+> apart: the streaming voice loop, the memory layer, the game-asset → GLB
+> pipeline, the persona format. It is tuned to the machine it was written on —
+> three Radeon R9700s, llama-swap on :8082, whisper.cpp and a Qwen3-TTS engine
+> under `~/Experiments` — so expect to edit service paths and GPU pins before
+> it runs anywhere else. Fork it, swap in your own character, voice and model,
+> and make it yours. There is no installer and no support: if it breaks on your
+> box, the code is the documentation.
+
 ## Run the companion
+
+Copy `.env.example` to `.env` to move any of the machine-local paths and
+service URLs below (`bun start` sources it); unedited, it changes nothing.
 
 Prerequisites (everything here is machine-local and outside git; each path has
 an env override, with the defaults in `server/run.sh`, `cmd/tts-server` and

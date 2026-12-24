@@ -6,6 +6,15 @@
 set -e
 cd "$(dirname "$0")/.."
 
+# .env (see .env.example) overrides the shell and is read here because bun would
+# only apply it to its own children — the Go TTS server and whisper are launched
+# from bash and inherit this environment.
+if [[ -f .env ]]; then
+  set -a
+  source .env
+  set +a
+fi
+
 export SOUL="${SOUL:-aster}"
 VOICE_REF=$(bun -e "console.log(JSON.parse(await Bun.file('souls/$SOUL/config.json').text()).voice_ref ?? '')")
 

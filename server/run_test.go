@@ -256,3 +256,28 @@ func TestInstalledRhubarbIsNotRefetched(t *testing.T) {
 		t.Error("the fetch script downloaded over an installed copy")
 	}
 }
+
+// TestDotEnvReachesTheServices: bun reads .env itself, but the Go TTS server and
+// whisper are launched from bash, so run.sh has to source the file for them.
+func TestDotEnvReachesTheServices(t *testing.T) {
+	s := newStack(t)
+	if err := os.WriteFile(filepath.Join(s.dir, ".env"), []byte("TTS_TEST_MARKER=from-dotenv\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s.stub("tts-server", `
+[[ "${TTS_TEST_MARKER:-}" == from-dotenv ]] && touch "$MARKERS/dotenv-reached"
+sleep 30
+`)
+	cmd := s.command()
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+		_, _ = cmd.Process.Wait()
+	}()
+
+	if !s.waitFor("dotenv-reached", 10*time.Second) {
+		t.Error("run.sh did not pass .env to the TTS server")
+	}
+}
