@@ -70,7 +70,7 @@ Service URLs are env-overridable: `LYDIA_ASR_URL`, `LYDIA_TTS_URL`,
 | `souls/<name>/` | soul pack: persona + config + voice ref + per-soul memory |
 | `AGENTS.md` | how-to: swap outfits/bodies, add animations, souls, scenes |
 | `main.js` | three.js client: viewer, idle anims, viseme lipsync, WS voice loop |
-| `COMPANION-PLAN.md` | phase plan + status |
+| `docs/architecture.md` | architecture brief: the Ani reference design, the local build, build history |
 
 **After editing `main.js` (or anything it imports): `bun run build`** —
 index.html loads `bundle.js`, not `main.js`; a stale bundle silently runs old

@@ -1,7 +1,7 @@
 # AGENTS.md — working on Soulgem
 
-Operational guide for agents (and future Mike). The architecture/state doc is
-`COMPANION-PLAN.md`; this file is the how-to.
+Operational guide for agents (and future Mike). The architecture doc is
+`docs/architecture.md`. This file is the how-to.
 
 ## Quickstart
 
@@ -204,7 +204,7 @@ endpoint: `LYDIA_EMBED_URL` / `LYDIA_EMBED_MODEL` (defaults
 via GroundedSkybox (floor is real geometry; she stands on it). 4K max
 (bigger chokes headless swiftshader). CC0 source: Poly Haven tonemapped
 JPGs. `viewer.setScene(null)` → void. Stage-1 plumbing (config scenes list,
-`scene` schema field, crossfade, persistence) is speced in plan §7c.
+`scene` schema field, crossfade, persistence) is built — see Rooms.
 
 ## VR (WebXR, `client/vr.ts`)
 
