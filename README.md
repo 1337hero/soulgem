@@ -22,6 +22,7 @@ Prerequisites (all machine-local, paths hardcoded in `server/run.sh`):
 
 ```sh
 bun install && bun run build  # once in a fresh clone (bundle.js is a build output)
+bun run rhubarb         # once: per-syllable lip sync (without it she only jaw-flaps)
 bun start               # whisper :8124 + TTS :8123 + orchestrator :8471
 SOUL=lydia bun start    # pick a different soul (default: aster)
 ```
