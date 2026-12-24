@@ -32,8 +32,6 @@ export type SoulConfig = {
   meter?: boolean
   tiers?: Store['tiers']
   lighting?: import('./protocol.ts').Lighting
-  scene?: string  // scenes/<name>/<name>.{glb,json}; omit = the void
-  spawn?: import('./protocol.ts').Spawn  // where she stands in that room; omit = the cell's COC marker
   chat_template_kwargs?: Record<string, unknown>
 }
 export type Soul = {

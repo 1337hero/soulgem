@@ -1,4 +1,4 @@
-# --- game-derived assets: extracted/converted Bethesda content, never publish ---
+# --- game-derived assets ---
 characters/*/textures/
 characters/*/source/
 characters/*/*.glb
@@ -9,8 +9,6 @@ anims/*
 !anims/.gitkeep
 music/
 tts_samples/
-# built from game data, rebuild with build-scene
-scenes/
 
 # --- souls are personal (persona, voice, memory) — only Aster, the example, ships ---
 souls/*
@@ -19,9 +17,19 @@ souls/aster/memory/*
 souls/aster/voice_ref.wav
 !souls/aster/memory/.gitkeep
 
-# --- vendored third-party ---
-# Rhubarb Lip Sync binary distribution (download: github.com/DanielSWolf/rhubarb-lip-sync)
-server/rhubarb/
+# --- private character variants: source and baselines stay local; each one
+# self-registers from its own file, so its absence here just means it is not
+# part of a clone. Add a line per private character. ---
+internal/character/lydia_3ba.go
+internal/character/lydia_nude.go
+internal/character/serana_nude.go
+characters/lydia_3ba/
+characters/lydia_nude/
+characters/serana_nude/
+characters/player_hands/
+cmd/player-hands/
+
+
 # niftools NIF format spec, reference only (github.com/niftools/nifxml)
 nif.xml
 

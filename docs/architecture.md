@@ -103,7 +103,7 @@ three GPUs here. Four consequences follow.
 | Music service | `music/dance_N.ogg` tracks, one per dance clip | built, small |
 | User profile DB | SQLite plus FTS5, `server/store.ts` | built |
 | Asset CDN | local HTTP from the orchestrator | built |
-| Environment | equirect panoramas and room scenes, `scenes/<name>/` | built |
+| Environment | equirect panoramas, `viewer.setScene` | built, console only |
 
 ## 5. One turn, end to end
 
@@ -200,7 +200,7 @@ model ignores the field.
 
 | Direction | Type | Purpose |
 |---|---|---|
-| server | `state` | meter, tier, lighting, scene and spawn on connect |
+| server | `state` | meter, tier and lighting on connect |
 | server | `transcript` | ASR result |
 | server | `speak` | one sentence: audio, face metadata, gesture, meter |
 | server | `visemes` | the lip sync track for a sent `speak` |
@@ -239,12 +239,7 @@ commands, and the output is checked by hash.
    the game install, so an outfit can come straight from mod staging. Optional
    capability is off unless the config enables it: `skeleton`, `texture_bsas`,
    per-mesh shape skips, and texture matching for the skin lift.
-5. **Rooms.** `scenes/<name>/` holds a GLB and a JSON sidecar. The sidecar
-   carries point lights, and the client drops the studio rig to room mode. A
-   navmesh decides where she can spawn and where she can wander. She snaps to
-   the floor each frame, and the wander layer walks her to a new spot every
-   minute or so.
-6. **Verification.** `go run ./cmd/build-glb --verify` rebuilds every character
+5. **Verification.** `go run ./cmd/build-glb --verify` rebuilds every character
    to a scratch file and fails if any hash moved. `--freeze <name>` blesses a
    deliberate look change. No builder change lands without that check.
 
@@ -287,7 +282,7 @@ A soul pack is a directory under `souls/<name>/`:
 ```
 souls/<name>/
   persona.md      character sheet
-  config.json     model, kwargs, voice ref, body, meter, tiers, lighting, scene, spawn
+  config.json     model, kwargs, voice ref, body, meter, tiers, lighting
   voice_ref.wav   TTS clone reference
   memory/         this soul's SQLite store and state
 ```
@@ -343,7 +338,7 @@ model is a config line.
   single-soul flow as its own test.
 - **After the phases.**
   Binary `.anim` clips with staged loading. Hybrid memory with MiniLM vectors.
-  Rooms with navmesh, spawn, and wander. WebXR with a separate Chrome instance,
+  WebXR with a separate Chrome instance,
   because the immersive runtime needs the OpenXR flag and SteamVR. A screen
   capture path that records the tab, her voice and the microphone.
 

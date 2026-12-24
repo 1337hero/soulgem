@@ -171,7 +171,7 @@ export function createVR({ renderer, scene, camera, onStart, onEnd, onTalkStart,
       new THREE.Line3(from, to).closestPointToPoint(viewer, true, closest)
       return closest.setY(from.y).distanceTo(viewer) < PERSONAL_SPACE
     },
-    update(body: THREE.Object3D, text: string, inRoom: boolean) {
+    update(body: THREE.Object3D, text: string) {
       if (!placed) placeViewer(body)
       camera.getWorldPosition(viewer)
       const towardViewer = Math.atan2(viewer.x - body.position.x, viewer.z - body.position.z)
@@ -181,7 +181,6 @@ export function createVR({ renderer, scene, camera, onStart, onEnd, onTalkStart,
         body.position.y + 1.35,
         body.position.z - Math.sin(towardViewer) * 0.65)
       caption.mesh.lookAt(viewer)
-      grid.visible = !inRoom
       grid.position.copy(body.position).setX(0).setZ(0)
     },
   }

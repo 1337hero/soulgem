@@ -106,9 +106,7 @@ export type Lighting = {
 export type ServerMsg =
   // sent once on connect so a fresh page shows current state before she speaks
   | { type: 'state'; meter: number | null; tier: string | null
-      lighting: Lighting | null
-      // per-soul room: a scenes/<name>/ build, or null for the void
-      scene: string | null; spawn: Spawn | null }
+      lighting: Lighting | null }
   | { type: 'transcript'; text: string }
   | { type: 'speak'; seq: number; sentence: string; emotion?: string
       mood: Record<string, number>; gesture: string; meter: number | null; tier: string | null
@@ -201,14 +199,6 @@ function visemes(value: unknown): Viseme[] {
     return { s: number(cue.s), e: number(cue.e), v: nullable(cue.v, string) }
   })
 }
-// per-soul spawn override, client frame metres: where she stands in the room (y from the navmesh)
-export type Spawn = { x: number; z: number; yaw?: number }
-function spawn(value: unknown): Spawn {
-  const row = record(value)
-  const result: Spawn = { x: number(row.x), z: number(row.z) }
-  if (row.yaw !== undefined) result.yaw = number(row.yaw)
-  return result
-}
 function lighting(value: unknown): Lighting {
   const row = record(value)
   const result: Lighting = {}
@@ -229,8 +219,7 @@ export function parseServerMsg(value: unknown): ServerMsg {
   const row = record(value)
   switch (row.type) {
     case 'state': return { type: row.type, meter: nullable(row.meter, number),
-      tier: nullable(row.tier, string), lighting: nullable(row.lighting, lighting),
-      scene: nullable(row.scene, string), spawn: nullable(row.spawn, spawn) }
+      tier: nullable(row.tier, string), lighting: nullable(row.lighting, lighting) }
     case 'transcript': return { type: row.type, text: string(row.text) }
     case 'soul': return { type: row.type, name: string(row.name), glb: string(row.glb) }
     case 'speak': return { type: row.type, seq: number(row.seq), sentence: string(row.sentence),

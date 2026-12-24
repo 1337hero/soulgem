@@ -20,8 +20,14 @@ llama-swap on :8082 is systemd-managed and assumed running. GPU status:
 
 ## Characters (cmd/build-glb + internal/character/)
 
-One config file per character: `internal/character/<name>.go` returns `Config`;
-`go run ./cmd/build-glb <name>` builds it, no names = every character.
+One config file per character: `internal/character/<name>.go` returns `Config`
+and self-registers from `init()` (`register("aster", loadAster)`), so a
+character exists iff its file does — no roster to edit anywhere. `go run
+./cmd/build-glb <name>` builds it, no names = every registered character.
+
+Private variants stay out of git by name: add `internal/character/<name>.go`
+and `characters/<name>/` to `.gitignore`, and the character simply vanishes
+from `Names()` in a clone while staying put on disk here.
 
 Everything else a character owns lives under `characters/<name>/`:
 
@@ -168,26 +174,8 @@ relationship-tier voice; omit for the neutral default), `lighting` (optional per
 + `ambient`/`key`/`fill`/`rim` each `{color, intensity}`, plus `shadows: true`
 for soft self-shadowing from the key (off by default), `fineHair: true`
 (soft blended strand tips), and `backdrop` (CSS color behind her in the void) — rides the state
-msg, omitted fields keep the stock rig, so Lydia stays stock), `scene`
-(optional room: a name under `scenes/`, loads `scenes/<name>/<name>.glb` +
-`<name>.json`; also rides the state msg; omit = the void), `spawn`
-(optional `{x, z, yaw?}` in room metres: where she stands; omit = the cell's
-COC marker; `viewer.floorAt(x, z, y)` in the console checks a spot). Only
+msg, omitted fields keep the stock rig, so Lydia stays stock). Only
 example/ is committed; souls are personal.
-
-**Rooms** (`scene` in config, `viewer.applyRoom(name | null)` from the
-console): the sidecar's point lights carry the look (no shadows) while the
-studio rig drops to room mode; she spawns at the sidecar `spawn` (else the
-biggest navmesh triangle on the lowest floor, facing its most open
-direction), wanders to `randomPoint`s that pass `walkable` (straight lines
-only, no pathfinding — `client/navmesh.ts`), and stays snapped to `floorAt`.
-The camera starts `cameraDistance` out along her facing; walls and furniture
-can still occlude it. `viewer.room` tunables (re-apply lights with
-`viewer.applyLighting()`): `lightScale` 6 (point intensity = fade ×
-this), `rigScale` 0.25 (key/fill/rim), `ambientScale` 1.6, `env` 0.15
-(environment intensity), `wanderRadius` 3 m, `maxDistance` 3.5 (orbit
-zoom; read at room load), `cameraDistance` 2.6 m. `viewer.floorAt(x, z, y)`
-probes the active navmesh.
 
 **Memory (cortex-lite):** `memory/cortex.db` (SQLite+FTS notes + MiniLM
 vectors + cached bulletin) + `memory/state.json` (meter). Legacy
@@ -203,8 +191,8 @@ endpoint: `LYDIA_EMBED_URL` / `LYDIA_EMBED_MODEL` (defaults
 `viewer.setScene('/path.jpg', {height: 1.6, radius: 10})` — equirect pano
 via GroundedSkybox (floor is real geometry; she stands on it). 4K max
 (bigger chokes headless swiftshader). CC0 source: Poly Haven tonemapped
-JPGs. `viewer.setScene(null)` → void. Stage-1 plumbing (config scenes list,
-`scene` schema field, crossfade, persistence) is built — see Rooms.
+JPGs. `viewer.setScene(null)` → void. Not per-soul: it is a console/URL toy, and
+without a call she stands in the void.
 
 ## VR (WebXR, `client/vr.ts`)
 
@@ -218,7 +206,7 @@ XR_RUNTIME_JSON=~/.local/share/Steam/steamapps/common/SteamVR/steamxr_linux64.js
 
 Trigger = push-to-talk. The camera sits in a rig that is identity on desktop,
 so read the viewer's position with `vr.viewerPosition()`, never
-`camera.position`. Rooms keep only the `viewer.room.vrLights` nearest lights.
+`camera.position`.
 
 ## Verification patterns
 

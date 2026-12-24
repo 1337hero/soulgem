@@ -9,7 +9,6 @@ import { replyText } from './client/captions.ts'
 import { element } from './client/dom.ts'
 import { createCapture } from './client/capture.ts'
 import { bindClip, boneKey, parseClip, samplePose } from './client/anim.ts'
-import { floorAt, lowestFloorCenter, openYaw, parseNavmesh, randomPoint, walkable } from './client/navmesh.ts'
 import { createVR } from './client/vr.ts'
 
 const canvas = element('view', 'canvas')
@@ -43,7 +42,6 @@ const vr = createVR({
     controls.enabled = false
     spin = false
     vrBtn.textContent = 'exit VR'
-    limitRoomLights()
   },
   onEnd() {
     if (model) controls.target.set(model.position.x, model.position.y + CHEST, model.position.z)
@@ -51,7 +49,6 @@ const vr = createVR({
     resetFocus()
     controls.enabled = true
     vrBtn.textContent = 'enter VR'
-    limitRoomLights()
   },
   onTalkStart: () => { void startRec() },
   onTalkStop: () => stopRec(),
@@ -91,14 +88,11 @@ function applyStudio({ shadows = false, fineHair = false, backdrop }) {
   document.body.classList.toggle('studio', backdrop != null)
   document.body.style.setProperty('--backdrop', backdrop ?? '')
 }
-// In a room the cell's point lights carry the look: the studio rig drops to a
-// faint key/fill/rim and ambient rises a little. `viewer.applyLighting()` with
-// no argument re-applies the current soul's rig (after tuning viewer.room).
 /** @param {import('./server/protocol.ts').Lighting | null} cfg */
 function applyLighting(cfg = lightingCfg) {
   lightingCfg = cfg
   renderer.toneMappingExposure = STOCK_RIG.exposure
-  scene.environmentIntensity = roomObj ? room.env : STOCK_RIG.env
+  scene.environmentIntensity = STOCK_RIG.env
   applyStudio(cfg ?? {})
   for (const [light, color, intensity] of STOCK_RIG.lights) {
     light.color.set(color)
@@ -109,9 +103,7 @@ function applyLighting(cfg = lightingCfg) {
     const c = cfg?.[/** @type {'ambient' | 'key' | 'fill' | 'rim'} */ (name)]
     if (c?.color != null) light.color.set(c.color)
     if (c?.intensity != null) light.intensity = c.intensity
-    if (roomObj) light.intensity *= light === ambient ? room.ambientScale : room.rigScale
   }
-  roomObj?.traverse(o => { if (o instanceof THREE.PointLight) o.intensity = o.userData.fade * room.lightScale })
 }
 
 // soft contact shadow under her (radial gradient, works in void and in scenes)
@@ -155,23 +147,7 @@ async function setScene(url, opts = {}) {
   scene.environment = tex
 }
 
-// ---- room: a built interior cell (scenes/<name>/<name>.{glb,json}) ----
-// The GLB shares her frame (metres, Y-up); the sidecar carries its point
-// lights, walkable navmesh and optional spawn. Per-soul via config `scene`.
-// live-tunable via console: viewer.room.lightScale = 8; viewer.applyLighting()
-const room = { lightScale: 6, rigScale: 0.25, ambientScale: 1.6, env: 0.15,
-               wanderRadius: 3, maxDistance: 3.5, cameraDistance: 2.6, vrLights: 8 }
-const VOID_MAX_DISTANCE = controls.maxDistance
 const CHEST = 1.05           // orbit target height above her feet
-/** @type {string | null} */
-let roomName = null          // requested room; null = the void
-let roomSeq = 0              // bumps per request so a superseded load drops itself
-/** @type {THREE.Object3D | null} */
-let roomObj = null           // loaded GLB + its point lights
-/** @type {import('./client/navmesh.ts').Navmesh | null} */
-let nav = null
-/** @type {{position: THREE.Vector3, yaw: number} | null} */
-let spawn = null
 
 /** @param {THREE.Object3D} root */
 function disposeTree(root) {
@@ -184,109 +160,6 @@ function disposeTree(root) {
       m.dispose()
     }
   })
-}
-
-/** @param {string | null} name */
-/** @type {import('./server/protocol.ts').Spawn | null} */
-let spawnOverride = null   // per-soul config `spawn`, beats the cell's COC marker
-
-/** @param {string | null} name
- * @param {import('./server/protocol.ts').Spawn | null} [override] */
-async function applyRoom(name, override = null) {
-  spawnOverride = override
-  if (name === roomName) return
-  roomName = name
-  const seq = ++roomSeq
-  clearRoom()
-  if (!name) return
-  const loading = element('loading', 'div')
-  try {
-    await loadRoom(name, seq, loading)
-  } catch (e) {
-    console.error('room load failed:', e)
-    loading.style.display = ''
-    loading.textContent = 'room failed to load'
-  }
-}
-
-function clearRoom() {
-  if (!roomObj) return
-  scene.remove(roomObj)
-  disposeTree(roomObj)
-  roomObj = nav = spawn = null
-  controls.maxDistance = VOID_MAX_DISTANCE
-  applyLighting()
-  placeAtSpawn()
-}
-
-/** @param {string} name
- * @param {number} seq
- * @param {HTMLDivElement} loading */
-async function loadRoom(name, seq, loading) {
-  const base = `scenes/${name}/${name}`
-  const res = await fetch(`${base}.json`)
-  if (!res.ok) throw new Error(`${base}.json: HTTP ${res.status}`)
-  const side = await res.json()
-  const label = loading.textContent
-  loading.style.display = ''
-  loading.textContent = 'summoning the room…'
-  const gltf = await new GLTFLoader().loadAsync(`${base}.glb`, e => {
-    if (e.total) loading.textContent = `summoning the room… ${Math.round(e.loaded / e.total * 100)}%`
-  })
-  loading.textContent = label
-  loading.style.display = 'none'
-  if (seq !== roomSeq) { disposeTree(gltf.scene); return }   // superseded mid-load
-  const obj = gltf.scene
-  for (const l of side.lights ?? []) {
-    // ponytail: no shadows — 23 shadowed point lights would be 138 cube renders a frame
-    const p = new THREE.PointLight(new THREE.Color().setRGB(l.color[0], l.color[1], l.color[2], THREE.SRGBColorSpace),
-                                   0, l.radius * 2, 2)
-    p.position.set(l.position[0], l.position[1], l.position[2])
-    p.userData.fade = l.fade
-    obj.add(p)
-  }
-  const mesh = parseNavmesh(side.navmesh)
-  const authored = spawnOverride ?? side.spawn
-  const at = spawnOverride ? new THREE.Vector3(spawnOverride.x, 0, spawnOverride.z)
-    : side.spawn ? new THREE.Vector3(...side.spawn.position) : new THREE.Vector3()
-  if (!authored) at.copy(lowestFloorCenter(mesh) ?? at)
-  at.y = floorAt(mesh, at.x, at.z, at.y) ?? at.y   // stand on the floor, not a marker above it
-  nav = mesh
-  // no authored spawn: face the most open direction so the camera lands in the room, not in a chair
-  spawn = { position: at, yaw: authored?.yaw ?? openYaw(mesh, at, room.cameraDistance) }
-  roomObj = obj
-  scene.add(obj)
-  controls.maxDistance = room.maxDistance
-  applyLighting()
-  placeAtSpawn()
-}
-
-// every point light costs every pixel, twice in VR: all 23 of Breezehome's hold an Index to ~44 fps
-function limitRoomLights() {
-  const at = model?.position ?? spawn?.position
-  if (!at || !roomObj) return
-  /** @param {THREE.PointLight} light */
-  const gap = light => light.position.distanceTo(at) - light.distance
-  const lights = roomObj.children.filter(o => o instanceof THREE.PointLight).sort((a, b) => gap(a) - gap(b))
-  lights.forEach((light, i) => { light.visible = !vr.presenting || i < room.vrLights })
-}
-
-// Home pose: the room's spawn (camera out along her facing so she greets
-// the viewer), or the void's origin + stock camera.
-function placeAtSpawn() {
-  if (!model) return
-  stopWander()
-  const p = spawn?.position ?? new THREE.Vector3()
-  model.position.copy(p)
-  model.rotation.y = heading = spawn?.yaw ?? 0
-  vr.recenter()
-  limitRoomLights()
-  controls.target.set(p.x, p.y + CHEST, p.z)
-  resetFocus()
-  if (spawn) {
-    const d = room.cameraDistance
-    camera.position.set(p.x + Math.sin(heading) * d, p.y + 1.6, p.z + Math.cos(heading) * d)
-  } else camera.position.set(0.9, 1.55, 2.6)
 }
 
 /** @type {{solid: THREE.MeshStandardMaterial, fringe: THREE.Mesh}[]} */
@@ -373,7 +246,6 @@ function loadBody(url) {
   styleHair(lightingCfg?.fineHair ?? false)
   scene.add(model)
   stopWander()   // a new body starts at home, facing the viewer
-  if (spawn) placeAtSpawn()
   model.traverse(o => {
     if (o instanceof THREE.Mesh && o.morphTargetDictionary && Object.keys(o.morphTargetDictionary).length) expressive.push(o)
     if (o instanceof THREE.Bone && o.name === 'NPC_Head_Head') headBone = o
@@ -613,20 +485,9 @@ function scheduleWander() {
 // anything that already owns the body pre-empts a walk
 const bodyBusy = () => speech.speaking || !!gestureReturn || dancing || spin
 
-// in a room: a random navmesh point on her floor, reachable in a straight line
-/** @param {THREE.Vector3} from
- * @param {import('./client/navmesh.ts').Navmesh} mesh */
-function pickNavTarget(from, mesh) {
-  for (let i = 0; i < 10; i++) {
-    const p = randomPoint(mesh, from, room.wanderRadius, 0.5)
-    if (p && Math.hypot(p.x - from.x, p.z - from.z) >= 0.4 && walkable(mesh, from, p)) return new THREE.Vector3(p.x, p.y, p.z)
-  }
-  return null                     // boxed in: skip this wander
-}
-
+// a random point on the roam disc, reachable in a straight line
 /** @param {THREE.Vector3} from */
 function pickTarget(from) {
-  if (nav) return pickNavTarget(from, nav)
   const target = new THREE.Vector3()
   for (let i = 0; i < 8; i++) {   // somewhere in the roam disc, but a real walk away
     const r = Math.sqrt(Math.random()) * wander.radius, a = Math.random() * Math.PI * 2
@@ -685,10 +546,8 @@ function updateWander(dt, t) {
   const off = wrapAngle(heading - model.rotation.y)
   model.rotation.y += THREE.MathUtils.clamp(off, -wander.turnRate * dt, wander.turnRate * dt)
   if (wanderTarget && Math.abs(off) < PIVOT) {
-    // along the checked straight segment, not the nose: the nose may still be
-    // a few degrees off, and in a room that drift could step off the navmesh
+    // along the checked straight segment, not the nose: the nose may still be a few degrees off
     model.position.add(_step.setLength(Math.min(wander.speed * dt, _step.length())))
-    if (nav) model.position.y = floorAt(nav, model.position.x, model.position.z, model.position.y) ?? model.position.y
   }
 }
 
@@ -696,7 +555,7 @@ function updateWander(dt, t) {
 /** @param {number} dt */
 function followBody(dt) {
   if (!model) return
-  ground.position.set(model.position.x, model.position.y + 0.01, model.position.z)   // on her floor, room or void
+  ground.position.set(model.position.x, model.position.y + 0.01, model.position.z)
   key.target.position.copy(model.position).setY(model.position.y + CHEST)
   key.position.addVectors(key.target.position, KEY_OFFSET)   // keeps her inside the shadow frustum
   if (vr.presenting) return
@@ -739,14 +598,8 @@ const _target = new THREE.Quaternion()
 const _bodyTurn = new THREE.Quaternion()
 const _e = new THREE.Euler()
 
-/** @param {number} x
- * @param {number} z
- * @param {number} y */
-const floorHere = (x, z, y) => nav ? floorAt(nav, x, z, y) : null
-
 window.THREE = THREE  // console/scene experiments
 export const viewer = { camera, controls, scene, renderer, setMorph, playIdle, playGesture, setScene, gaze, applyLighting,
-  room, applyRoom, floorAt: floorHere,
   get head() { return head }, get clips() { return clips }, get clip() { return cur?.name },
   /** @param {string} text */
   say: text => sendTurn({ type: 'text', text }), startDance, stopDance, wander, walk: startWander }
@@ -776,7 +629,7 @@ renderer.setAnimationLoop(() => {
 
   followBody(dt)
   if (vr.presenting) {
-    if (model) vr.update(model, vrCaption(), !!nav)
+    if (model) vr.update(model, vrCaption())
     renderer.render(scene, camera)
     return
   }
@@ -961,7 +814,6 @@ function connectWS() {
     if (msg.type === 'state') {
       showMeter(msg.meter, msg.tier)
       applyLighting(msg.lighting)
-      void applyRoom(msg.scene, msg.spawn)
     } else if (msg.type === 'transcript') {
       if (speech.speaking) { stopSpeaking(); talkBtn.classList.add('busy') }
       showTranscript(msg.text)

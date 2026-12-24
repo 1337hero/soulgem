@@ -29,8 +29,7 @@ A soul is a directory under `souls/<name>/`: `persona.md` (character sheet),
 clone, `glb` body, `meter` on/off, optional `tiers` (per-soul relationship-tier
 prose), optional `lighting` — per-soul override
 of the viewer's light rig: exposure + ambient/key/fill/rim color/intensity;
-omit it and the stock rig applies), optional `scene` — a interior under `scenes/<name>/` she stands and wanders in (see AGENTS.md
-"Rooms"), and `memory/` (that soul's durable
+omit it and the stock rig applies), and `memory/` (that soul's durable
 memories + relationship meter). Copy `souls/aster/` (Aster, a lighthouse
 librarian) to start your own. Everything under `souls/` except Aster is
 gitignored — souls are personal.
@@ -68,7 +67,7 @@ Service URLs are env-overridable: `LYDIA_ASR_URL`, `LYDIA_TTS_URL`,
 | `cmd/` | Go CLI entry points for the asset pipeline and TTS |
 | `internal/` | Go parsers, math, character configs, GLB builder, and native TTS binding |
 | `souls/<name>/` | soul pack: persona + config + voice ref + per-soul memory |
-| `AGENTS.md` | how-to: swap outfits/bodies, add animations, souls, scenes |
+| `AGENTS.md` | how-to: swap outfits/bodies, add animations, souls |
 | `main.js` | three.js client: viewer, idle anims, viseme lipsync, WS voice loop |
 | `docs/architecture.md` | architecture brief: the Ani reference design, the local build, build history |
 
