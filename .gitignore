@@ -30,6 +30,10 @@ characters/player_hands/
 cmd/player-hands/
 
 
+# --- vendored third-party ---
+# Rhubarb Lip Sync binary distribution, MIT (scripts/fetch-rhubarb.sh installs it)
+server/rhubarb/
+
 # niftools NIF format spec, reference only (github.com/niftools/nifxml)
 nif.xml
 

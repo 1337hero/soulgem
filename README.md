@@ -16,6 +16,9 @@ Prerequisites (all machine-local, paths hardcoded in `server/run.sh`):
 - whisper.cpp Vulkan build + large-v3-turbo model (paths in run.sh)
 - Qwen3-TTS engine at `~/Experiments/voice/qwen3-tts-fast` (qwentts.cpp/Vulkan,
   Q6_K — the Go server binds its native C ABI directly; no Python or torch)
+- optional: Rhubarb Lip Sync for per-syllable lip sync — `bun run rhubarb`
+  fetches the 1.14.0 release (~90 MB) into `server/rhubarb/`; without it the
+  mouth falls back to jaw-flap
 
 ```sh
 bun start               # whisper :8124 + TTS :8123 + orchestrator :8471
