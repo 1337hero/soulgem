@@ -1,7 +1,6 @@
 package glb
 
 import (
-	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -91,15 +90,6 @@ func Resolve(assets *Assets, cfg character.Config) (*Scene, error) {
 	if err != nil {
 		return nil, err
 	}
-	for i := range parts {
-		onHead := parts[i].Name == cfg.HeadShape || slices.Contains(cfg.MorphFollowers, parts[i].Name)
-		if cfg.SubdivideHead && onHead {
-			parts[i].subdivide()
-		}
-	}
-	if err := reshape(parts, cfg.ShapeOffsets); err != nil {
-		return nil, err
-	}
 	smoothNormals(parts)
 	for i := range parts {
 		if err := parts[i].finish(assets, cfg, jointIndex); err != nil {
@@ -107,7 +97,6 @@ func Resolve(assets *Assets, cfg character.Config) (*Scene, error) {
 		}
 		scene.Parts = append(scene.Parts, parts[i].Part)
 	}
-	followMorphs(scene.Parts, cfg.HeadShape, cfg.MorphFollowers)
 	scene.pruneJoints()
 	return scene, nil
 }
@@ -234,8 +223,6 @@ type loading struct {
 	Part
 	shape   *nif.Shape
 	options character.MeshOptions
-	// midpoints lists the edge each subdivided vertex came from, in order.
-	midpoints [][2]uint16
 }
 
 // geometryKey identifies duplicate geometry. Outfit meshes ship several
@@ -266,19 +253,14 @@ func loadParts(cfg character.Config, skeleton map[string]mathutil.Mat4) ([]loadi
 				continue
 			}
 			seen[key] = true
-			name, normals, triangles := shape.Name, shape.Normals, shape.Triangles
-			if mesh.Options.HairName != "" {
-				name = mesh.Options.HairName
-				normals, triangles = singleLayer(shape, mesh.Options.HairTrim)
-			}
 			parts = append(parts, loading{
 				Part: Part{
 					Source:    mesh.Path,
-					Name:      name,
+					Name:      shape.Name,
 					Positions: worldPositions(shape),
 					UVs:       shape.UVs,
-					Normals:   normals,
-					Triangles: triangles,
+					Normals:   shape.Normals,
+					Triangles: shape.Triangles,
 				},
 				shape:   shape,
 				options: mesh.Options,
@@ -299,45 +281,6 @@ func worldPositions(shape *nif.Shape) []mathutil.Vec3 {
 		out[i] = mathutil.TransformPosition(*shape.Transform, position)
 	}
 	return out
-}
-
-// reshape moves vertices by the offsets in path, before normals are computed.
-// Vertex order is untouched, so UVs, skinning and morph deltas still apply.
-func reshape(parts []loading, path string) error {
-	if path == "" {
-		return nil
-	}
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return err
-	}
-	var offsets map[string][]mathutil.Vec3
-	if err := json.Unmarshal(data, &offsets); err != nil {
-		return fmt.Errorf("%s: %w", path, err)
-	}
-	for i := range parts {
-		part := &parts[i]
-		moves, ok := offsets[part.Name]
-		if !ok {
-			continue
-		}
-		if len(moves) != len(part.Positions) {
-			return fmt.Errorf("%s: %d offsets for %s, which has %d vertices",
-				path, len(moves), part.Name, len(part.Positions))
-		}
-		moved := make([]mathutil.Vec3, len(moves))
-		for v, position := range part.Positions {
-			for axis := range moved[v] {
-				moved[v][axis] = position[axis] + moves[v][axis]
-			}
-		}
-		part.Positions = moved
-		delete(offsets, part.Name)
-	}
-	for name := range offsets {
-		return fmt.Errorf("%s: no shape named %s", path, name)
-	}
-	return nil
 }
 
 // smoothNormals recomputes normals across the whole body at once, welding
@@ -494,7 +437,7 @@ func (l *loading) loadMorphs(assets *Assets, cfg character.Config) error {
 	if err != nil {
 		return err
 	}
-	if authored := len(l.Positions) - len(l.midpoints); morphs.NumVerts != authored {
+	if authored := len(l.Positions); morphs.NumVerts != authored {
 		return fmt.Errorf("TRI vertices %d != head vertices %d", morphs.NumVerts, authored)
 	}
 	headMatrix := l.shape.BoneMatrices["NPC Head [Head]"]
@@ -504,7 +447,7 @@ func (l *loading) loadMorphs(assets *Assets, cfg character.Config) error {
 		for i, delta := range deltas {
 			world[i] = mathutil.TransformDirection(headMatrix, delta)
 		}
-		l.Morphs = append(l.Morphs, Morph{Name: name, Deltas: l.withMidpoints(world)})
+		l.Morphs = append(l.Morphs, Morph{Name: name, Deltas: world})
 	}
 	return nil
 }
