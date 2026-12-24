@@ -301,6 +301,15 @@ fences, no IDs, no meta commentary — only the briefing.`,
   /** @type {WeakMap<import('./soul.ts').Socket, AbortController>} */
   const activeTurn = new WeakMap()  // ws -> cancellation token for the in-flight turn
 
+  // A bare abort() (barge-in, socket close, soul switch, retire) rejects an
+  // in-flight fetch with the signal's OWN AbortError, so identity against
+  // signal.reason cannot tell cancellation from failure. Only a reason we
+  // passed ourselves (token.abort(error) after a stage failed) is a failure.
+  /** @param {AbortSignal} signal */
+  function cancelled(signal) {
+    return signal.aborted && signal.reason instanceof DOMException && signal.reason.name === 'AbortError'
+  }
+
   /** @param {import('./soul.ts').Socket} ws
    * @param {Extract<import('./protocol.ts').ClientMsg, {type: 'text' | 'audio'}>} input */
   async function startTurn(ws, input) {
@@ -316,7 +325,7 @@ fences, no IDs, no meta commentary — only the briefing.`,
         if (!text || (input.type === 'audio' && text.length < 2)) throw new Error('heard nothing')
         await handleTurn(captured, ws, text, token)
       } catch (error) {
-        if (!token.signal.aborted || token.signal.reason === error) throw error
+        if (!cancelled(token.signal)) throw error
       } finally {
         if (activeTurn.get(ws) === token) activeTurn.delete(ws)
         armIdle()

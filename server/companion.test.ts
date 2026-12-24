@@ -164,6 +164,44 @@ test('a later synthesis failure is handled immediately and reported after pendin
   }
 })
 
+test('a barge-in mid-turn reports no error to the client', async () => {
+  const root = souls()
+  const streaming = Promise.withResolvers<void>()
+  const release = Promise.withResolvers<void>()
+  let calls = 0
+  const reply = { emotion: 'warm', reply: 'Still here.', meter_delta: 0, memory_note: null }
+  const llm = Bun.serve({ port: 0, async fetch(req) {
+    if (!(await req.json()).stream) return Response.json({ choices: [] })
+    if (++calls === 1) {
+      streaming.resolve()
+      await release.promise
+      return new Response('')
+    }
+    return new Response(`data: ${JSON.stringify({ choices: [{ delta: { content: JSON.stringify(reply) } }] })}\n\ndata: [DONE]\n\n`)
+  } })
+  const app = await createCompanion({ root, port: 0, bootSoul: 'old', llmUrl: llm.url.href,
+    embed: async () => null, stages: { transcribe: async () => '',
+      synthesize: async text => Buffer.from(text), lipSync: async () => [] },
+  })
+  const { socket, messages } = await connect(app.server.port!)
+  try {
+    socket.send(JSON.stringify({ type: 'text', text: 'Hello there' }))
+    await streaming.promise
+    socket.send(JSON.stringify({ type: 'interrupt' }))
+    socket.send(JSON.stringify({ type: 'text', text: 'Are you still there?' }))
+    await until(() => messages.some(m => m.type === 'speak_end' || m.type === 'error'))
+    await Bun.sleep(50)
+    expect(messages.filter(m => m.type === 'error')).toEqual([])
+    expect(messages.some(m => m.type === 'speak_end')).toBe(true)
+  } finally {
+    release.resolve()
+    socket.close()
+    await app.stop()
+    await llm.stop(true)
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
 test('static files revalidate by ETag and text assets arrive gzipped', async () => {
   const root = souls()
   mkdirSync(join(root, 'anims'))
